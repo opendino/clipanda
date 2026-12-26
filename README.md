@@ -26,6 +26,17 @@ Clipanda (formerly Pano) is a lightweight clipboard history app for macOS. It li
 - **History size:** 100, 250, 500 (default), 1000 or 2000 items.
 - **Two languages:** English and Turkish, switched without restarting.
 
+## Uses very few resources
+
+| | Measured |
+| --- | --- |
+| Memory in the menu bar | about 20 MB |
+| Memory with the panel open | about 30 MB |
+| Processor while idle | under 0.1% |
+| App size | 2.7 MB |
+
+Measured with Clipanda 3.1.0 and about 500 saved items on a Mac with an M4 chip and macOS 26. Your numbers may differ, and copying large images uses more memory.
+
 ## Requirements
 
 - macOS 13 Ventura or later

@@ -26,6 +26,17 @@ Clipanda (eski adıyla Pano), macOS için hafif bir pano geçmişi uygulamasıd�
 - **Geçmiş boyutu:** 100, 250, 500 (varsayılan), 1000 ya da 2000 öğe.
 - **İki dil:** Türkçe ve İngilizce, yeniden başlatmadan değiştirilir.
 
+## Çok az kaynak kullanır
+
+| | Ölçülen |
+| --- | --- |
+| Menü çubuğunda beklerken bellek | yaklaşık 20 MB |
+| Panel açıkken bellek | yaklaşık 30 MB |
+| Boştayken işlemci | %0,1'in altında |
+| Uygulama boyutu | 2,7 MB |
+
+Clipanda 3.1.0 ile, yaklaşık 500 kayıt varken, M4 işlemcili ve macOS 26 yüklü bir Mac'te ölçüldü. Sizdeki değerler farklı olabilir, büyük görseller kopyalamak daha fazla bellek kullanır.
+
 ## Gereksinimler
 
 - macOS 13 Ventura ya da üstü
