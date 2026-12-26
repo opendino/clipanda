@@ -207,7 +207,7 @@ func storeTests() {
         expect(w.store.row(pinned) != nil, "sabitli kalır")
         expect(w.store.row(old) == nil && !fm.fileExists(atPath: w.store.blob(old, "png").path), "en eski gider")
         expectEqual(w.store.countBeyond(1), 2, "1 sınırında silinecek sayı")
-        w.store.clearUnpinned()
+        w.store.clear(deletingPinned: false)
         expectEqual(w.store.recent(10).map(\.id), [pinned], "temizleme sabitliyi bırakır")
     }
 
@@ -337,9 +337,9 @@ func storeTests() {
         let aside = w.dir.appendingPathComponent("history-bozuk-20200101-000000.sqlite")
         try bytes("x").write(to: backup)
         try bytes("x").write(to: aside)
-        expect(!HistoryActions.clear(store: w.store) { _, _, _ in false }, "vazgeçildi")
+        expect(!HistoryActions.clear(store: w.store) { _ in .cancel }, "vazgeçildi")
         expect(fm.fileExists(atPath: backup.path) && w.total == 2, "hiçbir şey silinmemeli")
-        expect(HistoryActions.clear(store: w.store) { _, _, _ in true }, "onaylandı")
+        expect(HistoryActions.clear(store: w.store) { _ in .alertFirstButtonReturn }, "onaylandı")
         expect(!fm.fileExists(atPath: backup.path), "yedek silinmeli")
         expect(fm.fileExists(atPath: aside.path), "kenara alınan dosya kalmalı")
         expectEqual(w.total, 1, "sabitli kalır")

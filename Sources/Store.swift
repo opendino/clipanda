@@ -670,9 +670,13 @@ final class Store {
         return max(0, Int(unpinned) - limit)
     }
 
+    func pinnedCount() -> Int {
+        Int(ids("SELECT COUNT(*) FROM items WHERE pinned=1 AND deleted=0").first ?? 0)
+    }
+
     /// "Geçmişi Temizle": şema yedeği ve taşımadan kalan Pano verisi de silinir, temizlenen içerik
-    /// oralarda kalmaz.
-    func clearUnpinned() {
+    /// oralarda kalmaz. Geri alınamaz: bekleyen silmeler de kalıcı olur.
+    func clear(deletingPinned: Bool) {
         removeBackup()
         if !isInMemory, !wasRecovered, Migration.date(in: directory) != nil {
             // Şimdi silinemezse (ör. Pano açık) sonraki açılışta süresi dolmuş sayılır.
@@ -680,7 +684,7 @@ final class Store {
             removeLegacy()
         }
         purgeDeleted()
-        remove(ids("SELECT id FROM items WHERE pinned=0"))
+        remove(ids(deletingPinned ? "SELECT id FROM items" : "SELECT id FROM items WHERE pinned=0"))
         sqlite3_exec(db, "VACUUM;", nil, nil, nil)
     }
 

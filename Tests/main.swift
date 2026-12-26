@@ -40,6 +40,7 @@ MainActor.assumeIsolated {
     chainTests()
     installTests()
     languageTests()
+    clearTests()
 
     Env.pasteboard.releaseGlobally()
     print("\n\(Kit.passed) test geçti, \(Kit.failed.count) test kaldı")

@@ -41,7 +41,7 @@ extension HistoryPanel {
         search.target = self
         search.action = #selector(searchFieldAction)
         search.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
-        place([headerIcon, headerLabel, divider, searchIcon, search, settingsButton], in: header)
+        place([headerIcon, headerLabel, divider, searchIcon, search, clearButton, settingsButton], in: header)
         for v in header.subviews {
             v.centerYAnchor.constraint(equalTo: header.centerYAnchor).isActive = true
         }
@@ -58,7 +58,10 @@ extension HistoryPanel {
             searchIcon.widthAnchor.constraint(equalToConstant: 19),
             searchIcon.heightAnchor.constraint(equalToConstant: 19),
             search.leadingAnchor.constraint(equalTo: searchIcon.trailingAnchor, constant: Design.gap),
-            search.trailingAnchor.constraint(equalTo: settingsButton.leadingAnchor, constant: -12),
+            search.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -12),
+            clearButton.trailingAnchor.constraint(equalTo: settingsButton.leadingAnchor, constant: -Design.unit),
+            clearButton.widthAnchor.constraint(equalToConstant: 32),
+            clearButton.heightAnchor.constraint(equalToConstant: 32),
             settingsButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             settingsButton.widthAnchor.constraint(equalToConstant: 32),
             settingsButton.heightAnchor.constraint(equalToConstant: 32),
@@ -245,6 +248,8 @@ extension HistoryPanel {
     func applyTexts() {
         configureAction(settingsButton, "gearshape", L("Ayarlar", "Settings"), nil)
         settingsButton.action = #selector(settingsTapped)
+        configureAction(clearButton, "trash", L("Geçmişi temizle…", "Clear history…"), nil)
+        clearButton.action = #selector(clearTapped)
         let placeholder = L("Geçmişte ara…", "Search history…")
         search.placeholderAttributedString = NSAttributedString(string: placeholder,
             attributes: [.font: Design.search, .foregroundColor: Design.muted])
@@ -271,7 +276,8 @@ extension HistoryPanel {
         }
         guard button.toolTip != hint else { return }
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
-            .withSymbolConfiguration(.init(pointSize: button === settingsButton ? 16 : 14, weight: .medium))
+            .withSymbolConfiguration(.init(pointSize: button === settingsButton || button === clearButton ? 16 : 14,
+                                           weight: .medium))
         button.imagePosition = .imageOnly
         button.bezelStyle = .accessoryBarAction
         button.isBordered = true

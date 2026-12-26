@@ -33,6 +33,13 @@ enum Env {
     }
 }
 
+/// "Geçmişi Temizle" sabitlenen öğelere ne yapsın.
+enum PinnedOnClear: String, CaseIterable {
+    case ask
+    case keep
+    case delete
+}
+
 /// UserDefaults erişiminin tek kapısı. Açıkça kaydedilmiş değer her zaman kazanır.
 final class Prefs {
     static let shared = Prefs()
@@ -76,6 +83,11 @@ final class Prefs {
                 defaults.set([newValue.rawValue], forKey: "AppleLanguages")
             }
         }
+    }
+
+    var pinnedOnClear: PinnedOnClear {
+        get { defaults.string(forKey: "pinnedOnClear").flatMap(PinnedOnClear.init(rawValue:)) ?? .ask }
+        set { defaults.set(newValue.rawValue, forKey: "pinnedOnClear") }
     }
 
     var paused: Bool {

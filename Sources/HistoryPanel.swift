@@ -36,6 +36,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
 
     let header = NSView()
     let settingsButton = NSButton()
+    let clearButton = NSButton()
     let search = NSSearchField()
     let tabsRow = NSView()
     /// Adlar `applyTexts` içinde verilir.
@@ -105,6 +106,8 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     var onEdit: ((ClipRow) -> Void)?
     /// Called by the gear button in the header.
     var onOpenSettings: (() -> Void)?
+    /// Başlıktaki çöp kutusu.
+    var onClearHistory: (() -> Void)?
     /// Panel açılmadan hemen önce (pano yoklaması, önceki uygulama).
     var onWillShow: (() -> Void)?
     /// Erişilebilirlik izni eksik mi / "İzin ver…" eylemi.
@@ -140,6 +143,8 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
                                                object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(languageChanged),
                                                name: Localization.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(historyCleared),
+                                               name: HistoryActions.didClear, object: store)
         refreshFooter()
     }
 
@@ -359,6 +364,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         tabButtons[0].count = tabCounts.0
         tabButtons[1].count = tabCounts.1
         tabButtons[2].count = tabCounts.2
+        clearButton.isEnabled = tabCounts.0 + tabCounts.1 + tabCounts.2 > 0
     }
 
     private func updateEmptyState() {
@@ -435,6 +441,17 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     @objc func settingsTapped() {
         closeImmediately()
         onOpenSettings?()
+    }
+
+    @objc func clearTapped() {
+        closeImmediately() // uyarı panelin arkasında kalmasın
+        onClearHistory?()
+    }
+
+    /// Temizlenen öğelerin iletisi ve geri alma düğmesi de kalkar.
+    @objc private func historyCleared() {
+        clearStatus()
+        refreshIfVisible()
     }
 
     @objc private func shortcutsChanged() {

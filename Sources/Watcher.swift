@@ -11,6 +11,10 @@ final class Watcher {
     private var waiting: (change: Int, polls: Int, front: (id: String?, name: String?))?
     private var timer: Timer?
     private let images = ImagePipeline()
+    /// Bu andan önce yakalanıp hâlâ işlenen görseller atılır.
+    private var forgottenAt = Date.distantPast
+    /// Panel ya da menü açılırken görsel için en çok bu kadar beklenir; testlerde değiştirilir.
+    var openingWait: TimeInterval = 0.2
     var paused = false {
         // Duraklatılmışken kopyalanan içerik devam edince kaydedilmez.
         didSet { if oldValue && !paused { skipCurrent() } }
@@ -69,11 +73,19 @@ final class Watcher {
     /// Call after we write to the pasteboard ourselves.
     func skipCurrent() { lastChange = pasteboard.changeCount }
 
+    /// Geçmiş temizlenirken: panodaki içerik yeniden kaydedilmez, işlenmekte olan görsel sonradan
+    /// listeye düşmez. Panonun kendisine dokunulmaz.
+    func forgetPending() {
+        skipCurrent()
+        waiting = nil
+        forgottenAt = Date()
+    }
+
     /// Panel ya da menü açılmadan önce çağrılır: az önce kopyalanan öğe de listede olsun.
     /// Büyük bir görsel 0,2 sn'de bitmezse sonradan `onChange` ile gelir.
     func pollNow() {
         poll()
-        drainImages(timeout: 0.2)
+        drainImages(timeout: openingWait)
     }
 
     /// Kuyruktaki görselleri bekleyip veritabanına işler (çıkışta ve testlerde).
@@ -111,6 +123,10 @@ final class Watcher {
         guard !done.isEmpty else { return }
         for result in done {
             let meta = result.meta
+            if meta.date <= forgottenAt {
+                if let file = result.image?.file { try? FileManager.default.removeItem(at: file) }
+                continue
+            }
             if let image = result.image {
                 store.add(kind: .image, text: nil, preview: "\(image.width)×\(image.height)",
                           fold: Store.fold("görsel resim image \(meta.app ?? "")"), hash: image.hash,

@@ -37,6 +37,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
     private var loginNote: NSTextField?
     private var pauseBox: NSSwitch?
     private var languagePopup: NSPopUpButton?
+    private var pinnedPopup: NSPopUpButton?
 
     static let sizes = [100, 250, 500, 1000, 2000]
 
@@ -126,7 +127,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         tool.autosavesConfiguration = false
         tool.centeredItemIdentifiers = [navigation]
         w.toolbar = tool
-        w.setContentSize(NSSize(width: 560, height: 508))
+        w.setContentSize(NSSize(width: 560, height: 560)) // Genel sekmesi kaydırmadan sığar
         window = w
 
         shortcutsObserver = NotificationCenter.default.addObserver(
@@ -193,6 +194,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         loginNote = nil
         pauseBox = nil
         languagePopup = nil
+        pinnedPopup = nil
         tabs = nil
         buttons.removeAll()
         window = nil
@@ -301,6 +303,13 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         language.widthAnchor.constraint(equalToConstant: 150).isActive = true
         languagePopup = language
 
+        let pinnedChoice = NSPopUpButton(frame: .zero, pullsDown: false)
+        pinnedChoice.addItems(withTitles: [L("Her seferinde sor", "Ask every time"), L("Koru", "Keep"), L("Sil", "Delete")])
+        pinnedChoice.target = self
+        pinnedChoice.action = #selector(pinnedChoiceChanged(_:))
+        pinnedChoice.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        pinnedPopup = pinnedChoice
+
         let clear = button(L("Geçmişi temizle…", "Clear History…"), action: #selector(clearHistory))
 
         clear.hasDestructiveAction = true
@@ -316,7 +325,8 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let history = group([
             settingRow(L("Geçmiş boyutu", "History size"), size, "clock.arrow.circlepath"),
             settingRow(L("Kaydetmeyi duraklat", "Pause recording"), pause, "pause.circle"),
-            settingRow(L("Sabitlenen öğeler korunur.", "Pinned items are kept."), clear, "trash", note: true)
+            settingRow(L("Temizlerken sabitlenenler", "Pinned items when clearing"), pinnedChoice, "pin"),
+            settingRow(L("Temizleme geri alınamaz.", "Clearing can’t be undone."), clear, "trash", note: true)
         ])
         return paddedStack([section(L("Yapıştırma", "Pasting"), paste),
                             section(L("Panel ve başlangıç", "Panel and startup"), behavior),
@@ -433,8 +443,13 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         Localization.choose(LanguageChoice.allCases[sender.indexOfSelectedItem], prefs: prefs)
     }
 
+    @objc private func pinnedChoiceChanged(_ sender: NSPopUpButton) {
+        guard PinnedOnClear.allCases.indices.contains(sender.indexOfSelectedItem) else { return }
+        prefs.pinnedOnClear = PinnedOnClear.allCases[sender.indexOfSelectedItem]
+    }
+
     @objc private func clearHistory() {
-        HistoryActions.clear(store: store)
+        HistoryActions.clear(store: store, prefs: prefs, watcher: watcher)
     }
 
     /// Menüden de değişebilen ayarlar pencereye yansıtılır.
@@ -448,6 +463,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
             ? L("Sistem Ayarları’nda onay bekliyor", "Waiting for approval in System Settings")
             : L("Girişte başlat", "Open at login")
         pauseBox?.state = watcher.paused ? .on : .off
+        pinnedPopup?.selectItem(at: PinnedOnClear.allCases.firstIndex(of: prefs.pinnedOnClear) ?? 0)
     }
 
     private func refreshAccessibility() {

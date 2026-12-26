@@ -45,6 +45,7 @@ SPEC.md ve SPEC-v2.md geçerlidir; aşağıdakiler onların üzerine yazar. Uygu
 - `Info.plist` içindeki `LSEnvironment` → `MallocLargeCache=0`: panodan okunan büyük görsellerin boşalan belleği sisteme geri verilir. Yalnız Launch Services ile açılışta (Finder, `open`, kurulum) etkilidir.
 
 ## Derleme, test, kurulum
+- `./Tools/readme-images.sh`: README'deki `docs/panel-{light,dark}-{en,tr}.png` görüntülerini gerçek panel kodundan, uydurma içerikle üretir.
 - `./build.sh`: yalnızca `build/Clipanda.app` üretir. Ad-hoc imzaya düşerse uyarır (kurulursa Erişilebilirlik izni kaybolur).
 - `./test.sh`: bütün testler; `./test.sh Depo` gibi bir metinle süzülür. Geçici klasör, özel ayar alanı ve özel pano kullanır. `CLIPANDA_TEST_SHOTS=<klasör>` panel görüntülerini yazar.
 - `./build.sh --install`: derler ve `Tools/install.sh` ile kurar: yeni sürümü /Applications içinde geçici adla kopyalayıp imzasını doğrular, eskisini `build/Clipanda-eski-….zip` olarak saklar, Clipanda'yı kibarca kapatır, yer değiştirir, açar. `com.local.pano` kimlikli bir `Pano.app` varsa o da `build/Pano-eski-….zip` olarak saklanır, kapatılır ve yeni uygulama yerine konduktan sonra kaldırılır; başka kimlikli bir `Pano.app`'e dokunulmaz. Bir adım başarısızsa kurulu uygulama kullanılabilir kalır.
@@ -57,3 +58,14 @@ SPEC.md ve SPEC-v2.md geçerlidir; aşağıdakiler onların üzerine yazar. Uygu
 - Değişiklik yeniden başlatmadan uygulanır: menüler, panel, Ayarlar ve uyarılar. Açık düzenleyicinin yalnız etiketleri değişir; metne ve kaydedilmemiş değişikliğe dokunulmaz.
 - Metinler çağrıldıkları yerde iki dilde verilir: `L("Ayarlar", "Settings")` (`Sources/Language.swift`). Bir test, `Sources/` içinde bu işlevin dışında kalan Türkçe yazıyı yakalar.
 - Veritabanındaki yazılar yeniden yazılmaz; yalnız boşluktan oluşan metnin `(boşluk)` başlığı gösterilirken çevrilir. `NSLog` satırları ve yorumlar Türkçedir.
+
+## Geçmişi temizleme (3.1.0)
+- Panel başlığında, ayarlar düğmesinin solunda aynı biçimde bir çöp kutusu düğmesi ("Geçmişi temizle…"). Geçmiş boşken kapalıdır, varsayılan kısayolu yoktur.
+- Panel düğmesi, menü çubuğu öğesi ve Ayarlar düğmesi aynı yoldan geçer. Temizleme geri alınamaz: her zaman sorulur, metin bunu söyler. Panel soru gösterilirken kapanır.
+- Ayarlar › Genel › "Temizlerken sabitlenenler" (`pinnedOnClear`): "Her seferinde sor" (varsayılan), "Koru", "Sil".
+  - "Sor" ve sabitli öğe var: sayısı söylenir; "Sabitlenenleri Koru" (↩), "Hepsini Sil" (yıkıcı), "Vazgeç" (Esc).
+  - "Sor" ve sabitli yok, ya da "Koru": "Temizle" / "Vazgeç". "Koru"da sabitlilerin kalacağı söylenir.
+  - "Sil": silinecek sabitli öğe sayısı söylenir; "Temizle" / "Vazgeç".
+  - "Koru" ve geçmişteki her şey sabitli: sorulmaz, temizlenecek bir şey olmadığı söylenir.
+- Sabitliler silinince satırları, görsel ve biçimli metin dosyaları ve bekleyen geri almaları da gider. Onaylanan her temizlemede şema yedeği ve Pano verisi kuralı aynen işler.
+- Sistem panosu değiştirilmez; panodaki içerik ve o sırada işlenmekte olan görsel yeniden kaydedilmez. "Vazgeç" hiçbir öğeyi değiştirmez.

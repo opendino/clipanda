@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         panel.onEdit = { [weak self] row in self?.openEditor(row) }
         panel.onOpenSettings = { [weak self] in self?.openSettings() }
+        panel.onClearHistory = { [weak self] in self?.clearHistory() }
         panel.needsAccessibility = { [weak self] in self?.paster.needsAccessibility ?? false }
         panel.onRequestAccessibility = { [weak self] in self?.paster.requestAccessibility() }
 
@@ -203,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func clearHistory() {
-        if HistoryActions.clear(store: store) { panel.refreshIfVisible() }
+        HistoryActions.clear(store: store, prefs: prefs, watcher: watcher)
     }
 
     // MARK: - Settings

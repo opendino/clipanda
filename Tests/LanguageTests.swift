@@ -301,7 +301,25 @@ private func tour(dark: Bool, long: Bool, visit: @escaping (String, Scene) -> Vo
         let w = World()
         w.text("one", age: 30); w.text("two", age: 20); w.text("three", age: 10)
         for size in [2, 1] { HistoryActions.changeSize(to: size, store: w.store, prefs: w.prefs) }
-        HistoryActions.clear(store: w.store)
+        // Geçmişi temizlemenin bütün soruları (hepsi "Vazgeç" ile kapanır).
+        for pinned in [0, 1, 2] {
+            let world = World()
+            world.text("kept", age: 30)
+            for i in 0..<pinned { world.text("pin \(i)", age: Double(40 + i), pinned: true) }
+            for choice in PinnedOnClear.allCases {
+                world.prefs.pinnedOnClear = choice
+                HistoryActions.clear(store: world.store, prefs: world.prefs) { alert in
+                    visit("temizleme sorusu", .alert(alert))
+                    return .cancel
+                }
+            }
+        }
+        do {
+            let world = World()
+            world.text("only pinned", pinned: true)
+            world.prefs.pinnedOnClear = .keep
+            HistoryActions.clear(store: world.store, prefs: world.prefs)
+        }
         let status = LoginItem.status, register = LoginItem.register, open = LoginItem.openSystemSettings
         Kit.teardown.append { LoginItem.status = status; LoginItem.register = register; LoginItem.openSystemSettings = open }
         LoginItem.openSystemSettings = {}
@@ -800,7 +818,7 @@ func languageTests() {
         let same: Set<String> = ["Türkçe", "English", "Dil / Language", "Clipanda", "Esc", "Safari",
                                  "alpha pinned", "beta rich", "a.txt, b.txt", "example.com",
                                  "https://example.com/page", "only text", "text", "plain", "rich", "zzz",
-                                 "/tmp/a.txt\n/tmp/b.txt", "Preview"]
+                                 "/tmp/a.txt\n/tmp/b.txt", "Preview", "kept", "only pinned"]
         var shared = Set(same.flatMap(SourceText.words))
         // "close": arama alanının sistem düğmesi iki gezintide de İngilizce adla görünür.
         shared.formUnion(["clipanda", "pano", "esc", "mb", "link", "panel", "com", "tab", "txt", "sqlite",
@@ -826,20 +844,25 @@ func languageTests() {
                "gezinti eksik: \(vocabulary.count) \(turkish.count) \(seen.count)")
     }
 
-    test("İngilizce yazılar açık ve koyu temada, varsayılan ve uzun kısayollarla sığar") {
+    test("yazılar iki dilde, açık ve koyu temada, varsayılan ve uzun kısayollarla sığar") {
         let (_, defaults) = World.freshDefaults()
-        english(Prefs(defaults: defaults))
-        for dark in [false, true] {
-            for long in [false, true] {
-                var problems: Set<String> = []
-                try tour(dark: dark, long: long) { place, scene in
-                    guard case .view(let view) = scene else { return }
-                    for problem in clipped(view) { problems.insert("\(place): \(problem)") }
+        for language in [LanguageChoice.english, .turkish] {
+            for dark in [false, true] {
+                for long in [false, true] {
+                    Localization.choose(language, prefs: Prefs(defaults: defaults))
+                    var problems: Set<String> = []
+                    var checked = 0
+                    try tour(dark: dark, long: long) { place, scene in
+                        guard case .view(let view) = scene else { return }
+                        checked += 1
+                        for problem in clipped(view) { problems.insert("\(place): \(problem)") }
+                    }
+                    expect(checked > 30, "gezinti eksik: \(checked)")
+                    expect(problems.isEmpty,
+                           "\(language) \(dark ? "koyu" : "açık") \(long ? "uzun" : "varsayılan")\n"
+                           + problems.sorted().joined(separator: "\n"))
+                    cleanUp()
                 }
-                expect(problems.isEmpty, "\(dark ? "koyu" : "açık") \(long ? "uzun" : "varsayılan")\n"
-                       + problems.sorted().joined(separator: "\n"))
-                cleanUp()
-                english(Prefs(defaults: defaults))
             }
         }
     }

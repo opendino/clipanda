@@ -428,9 +428,9 @@ func migrationTests() {
         m.seed()
         try m.migrate()
         let store = m.open()
-        expect(!HistoryActions.clear(store: store) { _, _, _ in false }, "vazgeçildi")
+        expect(!HistoryActions.clear(store: store) { _ in .cancel }, "vazgeçildi")
         expect(m.oldHistoryIsThere, "vazgeçince kalır")
-        expect(HistoryActions.clear(store: store) { _, _, _ in true }, "onaylandı")
+        expect(HistoryActions.clear(store: store) { _ in .alertFirstButtonReturn }, "onaylandı")
         expect(!exists(m.old), "eski klasör silinmeli")
         expectEqual(store.recent(10).count, 2, "sabitliler yeni geçmişte")
     }
@@ -442,7 +442,7 @@ func migrationTests() {
         var busy = m.legacy
         busy.isInUse = { true }
         let store = m.open(legacy: busy)
-        HistoryActions.clear(store: store) { _, _, _ in true }
+        HistoryActions.clear(store: store) { _ in .alertFirstButtonReturn }
         expect(m.oldHistoryIsThere, "açıkken silinmemeli")
         store.close()
         m.relaunch()
@@ -456,7 +456,7 @@ func migrationTests() {
         // "Boş Geçmişle Başla": yeni geçmiş var, taşıma işareti yok.
         let store = m.open()
         store.add(kind: .text, text: "a", preview: "a", fold: "a", hash: "a", app: nil)
-        HistoryActions.clear(store: store) { _, _, _ in true }
+        HistoryActions.clear(store: store) { _ in .alertFirstButtonReturn }
         store.close()
         m.relaunch()
         m.legacy.remove(migratedTo: m.new)
@@ -474,12 +474,12 @@ func migrationTests() {
         try Data(repeating: 0x41, count: 8192).write(to: m.new.appendingPathComponent("history.sqlite"))
         var store = m.open()
         expect(store.wasRecovered, "kurtarma")
-        HistoryActions.clear(store: store) { _, _, _ in true }
+        HistoryActions.clear(store: store) { _ in .alertFirstButtonReturn }
         expect(m.oldHistoryIsThere, "kurtarma açılışında kalır")
         store.close()
         store = m.open()
         expect(!store.wasRecovered, "ikinci açılış sorunsuz")
-        HistoryActions.clear(store: store) { _, _, _ in true }
+        HistoryActions.clear(store: store) { _ in .alertFirstButtonReturn }
         expect(m.oldHistoryIsThere, "sonrasında da kalır")
     }
 
@@ -493,7 +493,7 @@ func migrationTests() {
         Kit.teardown.append { sqlite3_close(lock) }
         let store = m.open()
         expect(store.isInMemory, "bellek içi oturum")
-        HistoryActions.clear(store: store) { _, _, _ in true }
+        HistoryActions.clear(store: store) { _ in .alertFirstButtonReturn }
         expect(m.oldHistoryIsThere, "açılamayan veritabanında kalır")
         expect(Migration.date(in: m.new).map { $0.timeIntervalSince1970 > 0 } == true, "işaret değişmemeli")
         store.close()
