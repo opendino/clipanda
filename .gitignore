@@ -1,0 +1,20 @@
+# Derleme çıktısı ve eski sürüm yedekleri (imzada kişisel e-posta bulunur)
+build/
+
+# macOS
+.DS_Store
+
+# Yerel araç ve ajan kayıtları
+.omp-logs/
+.claude/settings.local.json
+
+# İmza anahtarları ve sertifikalar
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+
+# Pano geçmişi (yalıtılmış çalıştırmalarda klasöre düşebilir)
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
