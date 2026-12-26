@@ -6,7 +6,7 @@
 
 Clipanda (formerly Pano) is a lightweight clipboard history app for macOS. It lives in the menu bar, remembers the text, images, links and files you copy, and pastes any of them back with the keyboard.
 
-> The interface is currently in Turkish only.
+> The interface is available in English and Turkish. It follows your macOS language (Turkish if that is your first language, English otherwise). To switch, open **Settings › General** and use **Dil / Language**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
@@ -23,6 +23,7 @@ Clipanda (formerly Pano) is a lightweight clipboard history app for macOS. It li
 - **Editing and undo:** edit saved text, and undo a deletion with ⌘Z while the panel is open.
 - **Custom shortcuts:** change the global shortcut and most panel shortcuts in Settings.
 - **History size:** 100, 250, 500 (default), 1000 or 2000 items.
+- **Two languages:** English and Turkish, switched without restarting.
 
 ## Requirements
 
@@ -52,9 +53,9 @@ The script signs the app with the first code signing certificate in your keychai
 
 Pano is now called Clipanda. Install it the same way, with `./build.sh --install`. **You keep your history:** on first launch your text, images, pins and settings are copied over. If the copy fails, Clipanda says so and lets you retry, start with an empty history or quit.
 
-macOS treats Clipanda as a new app, so **you must grant the Accessibility permission again**. If you used "Start at login" ("Girişte Başlat"), turn it on again too.
+macOS treats Clipanda as a new app, so **you must grant the Accessibility permission again**. If you used "Open at Login", turn it on again too.
 
-The installer saves the old `Pano.app` as a zip file in `build/` and then removes it. Clipanda and Pano do not record side by side: Clipanda asks Pano to quit. The old data folder `~/Library/Application Support/Pano` stays as a fallback. It is deleted, together with Pano's settings, at the first launch more than 14 days after the copy, or when you clear the history ("Geçmişi Temizle…"). If you chose to start with an empty history, it is never deleted for you.
+The installer saves the old `Pano.app` as a zip file in `build/` and then removes it. Clipanda and Pano do not record side by side: Clipanda asks Pano to quit. The old data folder `~/Library/Application Support/Pano` stays as a fallback. It is deleted, together with Pano's settings, at the first launch more than 14 days after the copy, or when you clear the history ("Clear History…"). If you chose to start with an empty history, it is never deleted for you.
 
 ## Accessibility permission
 

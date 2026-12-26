@@ -18,8 +18,17 @@ struct ClipRow {
     let used: Double
     let hasRTF: Bool
     let hasHTML: Bool
-    /// Linkler için URL'nin ilk 300 karakteri (satır başına ek sorgu gerekmesin). Diğer türlerde nil.
+    /// Linkler için URL'nin ilk 300 karakteri, yalnız boşluktan oluşan metinler için ilk 240 karakter
+    /// (satır başına ek sorgu gerekmesin). Diğerlerinde nil.
     let detail: String?
+
+    /// Gösterilecek başlık. Veritabanındaki `Store.blankPreview` yazısı gösterilirken çevrilir;
+    /// gerçekten bu sözcüğü kopyalayanın metni olduğu gibi kalır.
+    var title: String {
+        guard kind == .text, preview == Store.blankPreview, detail?.allSatisfy(\.isWhitespace) == true
+        else { return preview }
+        return L("(boşluk)", "(blank)")
+    }
 }
 
 /// SQLite-backed history. Text lives in the DB, images/RTF/HTML as files in `blobs/`.
@@ -83,7 +92,9 @@ final class Store {
 
         // Veritabanı yok ama eski blob/WAL kalmış: yeni id'ler eskilerin üstüne yazmasın, süpürülmesin.
         if !fm.fileExists(atPath: dbURL.path), hasLeftovers() {
-            guard moveAside(tag: "eski") else { return useMemory("eski dosyalar taşınamadı") }
+            guard moveAside(tag: "eski") else {
+                return useMemory(L("eski dosyalar taşınamadı", "the old files couldn’t be moved"))
+            }
             wasRecovered = true
         }
 
@@ -97,8 +108,10 @@ final class Store {
             wasRecovered = true
             do {
                 try openFile(dbURL)
-                openWarning = "Geçmiş veritabanı bozuk olduğu için yeni bir geçmişe başlandı. "
-                    + "Eski dosyalar \"history-bozuk-…\" adıyla şu klasörde duruyor:\n\(directory.path)"
+                openWarning = L("Geçmiş veritabanı bozuk olduğu için yeni bir geçmişe başlandı. "
+                                    + "Eski dosyalar \"history-bozuk-…\" adıyla şu klasörde duruyor:\n\(directory.path)",
+                                "The history database was damaged, so a new history was started. "
+                                    + "The old files are kept as “history-bozuk-…” in this folder:\n\(directory.path)")
             } catch {
                 useMemory("\(error)")
             }
@@ -119,8 +132,12 @@ final class Store {
         if sqlite3_open(":memory:", &db) != SQLITE_OK || (try? createSchema()) == nil {
             NSLog("Clipanda: bellek içi veritabanı da açılamadı")
         }
-        openWarning = "Geçmiş veritabanı açılamadı (\(reason)). Diskteki geçmiş silinmedi. "
-            + "Bu oturumda geçmiş yalnızca bellekte tutulacak ve \(Branding.name) kapanınca kaybolacak.\n\(directory.path)"
+        openWarning = L("Geçmiş veritabanı açılamadı (\(reason)). Diskteki geçmiş silinmedi. "
+                            + "Bu oturumda geçmiş yalnızca bellekte tutulacak ve \(Branding.name) kapanınca kaybolacak."
+                            + "\n\(directory.path)",
+                        "The history database couldn’t be opened (\(reason)). The history on disk wasn’t deleted. "
+                            + "In this session the history is kept in memory only and is lost when \(Branding.name) quits."
+                            + "\n\(directory.path)")
     }
 
     private func openFile(_ url: URL) throws {
@@ -151,7 +168,7 @@ final class Store {
     }
 
     private func failure(_ code: Int32) -> OpenFailure {
-        let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? "kod \(code)"
+        let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? L("kod \(code)", "code \(code)")
         switch code & 0xFF {
         case SQLITE_CORRUPT, SQLITE_NOTADB: return .corrupt(message)
         default: return .unavailable(message)
@@ -203,7 +220,8 @@ final class Store {
         // Yedek alınamadıysa geçiş yapılmaz; asıl dosya olduğu gibi kalır.
         guard done, (try? fm.moveItem(at: partial, to: target)) != nil else {
             try? fm.removeItem(at: partial)
-            throw OpenFailure.unavailable("geçiş öncesi yedek alınamadı")
+            throw OpenFailure.unavailable(L("geçiş öncesi yedek alınamadı",
+                                            "couldn’t back up before upgrading"))
         }
     }
 
@@ -491,8 +509,12 @@ final class Store {
         return id
     }
 
+    /// Yalnız boşluktan oluşan metnin veritabanında saklanan başlığı.
+    nonisolated static let blankPreview = "(boşluk)"
+
     private static let rowColumns = "id,kind,preview,pinned,app,app_id,used,rtf,html,"
-        + "CASE WHEN kind=\(ItemKind.link.rawValue) THEN substr(text,1,300) END"
+        + "CASE WHEN kind=\(ItemKind.link.rawValue) THEN substr(text,1,300) "
+        + "WHEN preview='\(blankPreview)' THEN substr(text,1,240) END"
 
     private func rows(_ tail: String, _ binds: [Any?]) -> [ClipRow] {
         query("SELECT \(Store.rowColumns) FROM items WHERE deleted=0\(tail)", binds) { st in
@@ -667,7 +689,7 @@ final class Store {
     nonisolated static func preview(_ s: String) -> String {
         let head = s.prefix(240)
         let collapsed = head.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-        return collapsed.isEmpty ? "(boşluk)" : collapsed
+        return collapsed.isEmpty ? blankPreview : collapsed
     }
 
     /// Case/diacritic-insensitive form used for search ("şişe" matches "sise", "İ"/"ı"/"I" all match "i").

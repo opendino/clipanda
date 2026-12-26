@@ -38,12 +38,13 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     let settingsButton = NSButton()
     let search = NSSearchField()
     let tabsRow = NSView()
+    /// Adlar `applyTexts` içinde verilir.
     let tabButtons = [
-        PillButton(symbol: "text.alignleft", title: "Metin"),
-        PillButton(symbol: "photo", title: "Görseller"),
-        PillButton(symbol: "link", title: "Linkler"),
+        PillButton(symbol: "text.alignleft", title: ""),
+        PillButton(symbol: "photo", title: ""),
+        PillButton(symbol: "link", title: ""),
     ]
-    let pinButton = PillButton(symbol: "pin.fill", title: "", spoken: "Yalnızca sabitlenenler", role: .checkBox)
+    let pinButton = PillButton(symbol: "pin.fill", title: "", role: .checkBox)
     let banner = AccessibilityBanner()
     var bannerConstraints: (shown: NSLayoutConstraint, hidden: NSLayoutConstraint)?
 
@@ -66,7 +67,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     let pinItemButton = NSButton()
     let detailBar = Surface(Design.canvas, radius: Design.rowRadius)
     let detailIcon = NSImageView()
-    let undoButton = NSButton(title: "Geri al", target: nil, action: nil)
+    let undoButton = NSButton(title: "", target: nil, action: nil)
 
     // MARK: State
 
@@ -90,6 +91,9 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     private var closeGeneration = 0
     private var searchWork: DispatchWorkItem?
     private var statusWork: DispatchWorkItem?
+    /// Ekrandaki iletiyi geçerli dilde yeniden üretir.
+    private var statusText: () -> String = { "" }
+    private var previewFailed = false
 
     var searchDebounce: TimeInterval = 0.08
     var statusDuration: TimeInterval = 4
@@ -134,6 +138,8 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(useOverlayScrollers),
                                                name: NSScroller.preferredScrollerStyleDidChangeNotification,
                                                object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(languageChanged),
+                                               name: Localization.didChange, object: nil)
         refreshFooter()
     }
 
@@ -359,31 +365,41 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         empty.isHidden = !rows.isEmpty
         guard rows.isEmpty else { return }
         empty.reset.isHidden = appliedQuery.isEmpty && !pinnedOnly
-        empty.reset.title = appliedQuery.isEmpty ? "Tümünü göster" : "Aramayı temizle"
+        empty.reset.title = appliedQuery.isEmpty ? L("Tümünü göster", "Show All") : L("Aramayı temizle", "Clear Search")
         let pin = shortcuts.combo(.pin)
         if !appliedQuery.isEmpty {
-            empty.configure(symbolName: "magnifyingglass", text: "Aramayla eşleşen yok",
-                            detailText: "Başka bir kelime deneyin ya da Esc ile aramayı temizleyin.")
+            empty.configure(symbolName: "magnifyingglass", text: L("Aramayla eşleşen yok", "No matches"),
+                            detailText: L("Başka bir kelime deneyin ya da Esc ile aramayı temizleyin.",
+                                          "Try another word, or press Esc to clear the search."))
         } else if pinnedOnly {
-            empty.configure(symbolName: "pin", text: "Sabitlenmiş öğe yok",
-                            detailText: pin.isEmpty ? "Bir öğeye sağ tıklayıp sabitleyebilirsiniz."
-                                                    : "Bir öğeyi \(pin.display) ile sabitleyebilirsiniz.")
+            empty.configure(symbolName: "pin", text: L("Sabitlenmiş öğe yok", "No pinned items"),
+                            detailText: pin.isEmpty
+                                ? L("Bir öğeye sağ tıklayıp sabitleyebilirsiniz.", "Control-click an item to pin it.")
+                                : L("Bir öğeyi \(pin.display) ile sabitleyebilirsiniz.",
+                                    "Press \(pin.display) to pin an item."))
         } else if tabCounts.0 + tabCounts.1 + tabCounts.2 == 0 {
             let global = shortcuts.combo(.globalShow)
-            let how = global.isEmpty ? "Paneli menü çubuğundaki \(Branding.name) simgesinden açabilirsiniz."
-                                     : "Paneli istediğiniz an \(global.display) ile açabilirsiniz."
-            empty.configure(symbolName: "doc.on.clipboard", text: "Henüz bir şey kopyalamadınız",
+            let how = global.isEmpty
+                ? L("Paneli menü çubuğundaki \(Branding.name) simgesinden açabilirsiniz.",
+                    "Open this panel from the \(Branding.name) icon in the menu bar.")
+                : L("Paneli istediğiniz an \(global.display) ile açabilirsiniz.",
+                    "Press \(global.display) to open this panel at any time.")
+            empty.configure(symbolName: "doc.on.clipboard",
+                            text: L("Henüz bir şey kopyalamadınız", "Nothing copied yet"),
                             detailText: prefs.paused
-                                ? "Kaydetme duraklatıldı. Menü çubuğundan devam ettirebilirsiniz."
-                                : "Kopyaladıklarınız burada birikir.\n" + how)
+                                ? L("Kaydetme duraklatıldı. Menü çubuğundan devam ettirebilirsiniz.",
+                                    "Recording is paused. You can resume it from the menu bar.")
+                                : L("Kopyaladıklarınız burada birikir.", "Everything you copy is collected here.")
+                                    + "\n" + how)
         } else {
             let (symbol, text): (String, String)
             switch tab {
-            case 1: (symbol, text) = ("photo", "Henüz görsel kopyalamadınız")
-            case 2: (symbol, text) = ("link", "Henüz link kopyalamadınız")
-            default: (symbol, text) = ("text.alignleft", "Henüz metin kopyalamadınız")
+            case 1: (symbol, text) = ("photo", L("Henüz görsel kopyalamadınız", "No images copied yet"))
+            case 2: (symbol, text) = ("link", L("Henüz link kopyalamadınız", "No links copied yet"))
+            default: (symbol, text) = ("text.alignleft", L("Henüz metin kopyalamadınız", "No text copied yet"))
             }
-            empty.configure(symbolName: symbol, text: text, detailText: "⇥ ile diğer sekmelere geçebilirsiniz.")
+            empty.configure(symbolName: symbol, text: text,
+                            detailText: L("⇥ ile diğer sekmelere geçebilirsiniz.", "Press ⇥ to see the other tabs."))
         }
     }
 
@@ -426,6 +442,16 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         if window.isVisible { updateEmptyState(); updatePreview() }
     }
 
+    @objc private func languageChanged() {
+        applyTexts()
+        if let shown = status { status = PanelStatus(text: statusText(), warning: shown.warning) }
+        if previewFailed { previewImageID = nil } // yer tutucunun açıklaması da yenilensin
+        guard window.isVisible, !isClosing else { return refreshFooter() }
+        // Arama metni, sekme ve seçim yerinde kalır.
+        refreshBanner()
+        reload(select: selectedRow?.id, fallback: selectedIndex >= 0 ? selectedIndex : nil)
+    }
+
     /// Solda eylemler, sağda gezinme.
     func refreshFooter() {
         func chips(_ actions: [(ShortcutAction, String)]) -> [KeycapChip] {
@@ -434,22 +460,22 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
                 return combo.isEmpty ? nil : KeycapChip(key: combo.display, label: label)
             }
         }
-        let navigation = chips([(.switchTab, "Sekme")]) +
-            [KeycapChip(key: "Esc", label: appliedQuery.isEmpty ? "Kapat" : "Temizle")]
+        let navigation = chips([(.switchTab, L("Sekme", "Tabs"))]) +
+            [KeycapChip(key: "Esc", label: appliedQuery.isEmpty ? L("Kapat", "Close") : L("Temizle", "Clear"))]
         if rows.isEmpty {
             footer.setGroups([navigation])
             return
         }
         var actions: [(ShortcutAction, String)] = []
-        if tab == 0 { actions.append((.plainPaste, "Düz metin")) }
-        actions.append((.copyOnly, "Kopyala"))
-        if tab == 2 { actions.append((.openLink, "Aç")) }
-        actions.append((.pin, selectedRow?.pinned == true ? "Çöz" : "Sabitle"))
-        if tab == 0 { actions.append((.edit, "Düzenle")) }
-        actions.append((.delete, "Sil"))
+        if tab == 0 { actions.append((.plainPaste, L("Düz metin", "Plain text"))) }
+        actions.append((.copyOnly, L("Kopyala", "Copy")))
+        if tab == 2 { actions.append((.openLink, L("Aç", "Open"))) }
+        actions.append((.pin, selectedRow?.pinned == true ? L("Çöz", "Unpin") : L("Sabitle", "Pin")))
+        if tab == 0 { actions.append((.edit, L("Düzenle", "Edit"))) }
+        actions.append((.delete, L("Sil", "Delete")))
         footer.setGroups([
-            [KeycapChip(key: "↩", label: "Yapıştır")] + chips(actions),
-            [KeycapChip(key: "⌘1–9", label: "Hızlı yapıştır")] + navigation,
+            [KeycapChip(key: "↩", label: L("Yapıştır", "Paste"))] + chips(actions),
+            [KeycapChip(key: "⌘1–9", label: L("Hızlı yapıştır", "Quick paste"))] + navigation,
         ])
     }
 
@@ -531,21 +557,26 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     func relativeTime(_ row: ClipRow) -> String {
         let used = Date(timeIntervalSince1970: row.used)
         // "0 sn. sonra" gibi ifadeler yerine.
-        if Date().timeIntervalSince(used) < 60 { return "az önce" }
-        return Self.relative.localizedString(for: used, relativeTo: Date())
+        if Date().timeIntervalSince(used) < 60 { return L("az önce", "just now") }
+        let formatter = Localization.current == .turkish ? Self.turkishTime : Self.englishTime
+        return formatter.localizedString(for: used, relativeTo: Date())
     }
 
-    private static let relative: RelativeDateTimeFormatter = {
+    private static let turkishTime = relativeFormatter(.turkish)
+    private static let englishTime = relativeFormatter(.english)
+
+    private static func relativeFormatter(_ language: Language) -> RelativeDateTimeFormatter {
         let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: "tr_TR")
+        f.locale = language.locale
         f.unitsStyle = .short
         return f
-    }()
+    }
 
     private func clearPreview() {
         previewLoad?.cancel()
         previewLoad = nil
         previewImageID = nil
+        previewFailed = false
         previewImage.image = nil
         previewImage.isHidden = true
         previewText.string = ""
@@ -564,19 +595,22 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         let rich = row.hasRTF || row.hasHTML
         let kind: (String, String)
         switch row.kind {
-        case .image: kind = ("photo", "Görsel")
-        case .files: kind = ("folder", "Dosya yolu")
-        case .link: kind = ("link", "Bağlantı")
-        case .text: kind = rich ? ("doc.richtext", "Zengin metin") : ("text.alignleft", "Düz metin")
+        case .image: kind = ("photo", L("Görsel", "Image"))
+        case .files: kind = ("folder", L("Dosya yolu", "File path"))
+        case .link: kind = ("link", L("Bağlantı", "Link"))
+        case .text: kind = rich ? ("doc.richtext", L("Zengin metin", "Rich text"))
+                                : ("text.alignleft", L("Düz metin", "Plain text"))
         }
         previewTitle.stringValue = kind.1
         previewSymbol.image = NSImage(systemSymbolName: kind.0, accessibilityDescription: nil)
         editButton.isHidden = row.kind != .text && row.kind != .link
         configureAction(editButton, row.kind == .link ? "arrow.up.right.square" : "pencil",
-                        row.kind == .link ? "Tarayıcıda aç" : "Düzenle", row.kind == .link ? .openLink : .edit)
-        configureAction(pinItemButton, row.pinned ? "pin.fill" : "pin", row.pinned ? "Sabitlemeyi kaldır" : "Sabitle", .pin)
+                        row.kind == .link ? L("Tarayıcıda aç", "Open in browser") : L("Düzenle", "Edit"),
+                        row.kind == .link ? .openLink : .edit)
+        configureAction(pinItemButton, row.pinned ? "pin.fill" : "pin",
+                        row.pinned ? L("Sabitlemeyi kaldır", "Unpin") : L("Sabitle", "Pin"), .pin)
         pinItemButton.contentTintColor = row.pinned ? Design.warning : Design.muted
-        configureAction(copyButton, "doc.on.doc", "Kopyala", .copyOnly)
+        configureAction(copyButton, "doc.on.doc", L("Kopyala", "Copy"), .copyOnly)
         var info: [String] = []
         if let app = row.app { info.append(app) }
         info.append(relativeTime(row))
@@ -596,7 +630,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             var shown = ""
             if let (head, length) = store.textHead(row.id, chars: 4000) {
                 shown = length > 4000 ? head + "\n…" : head
-                info.append("\(length) karakter")
+                info.append(L("\(length) karakter", plural(length, "character")))
             }
             // Aynı metin yeniden atanmaz: önizlemedeki seçim liste yenilenince kaybolmasın.
             if previewText.string != shown {
@@ -617,9 +651,11 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         previewLoad = loader.load(store.blob(id, "png"), maxPixel: 480, priority: .veryHigh) { [weak self] image in
             guard let self, self.previewImageID == id else { return }
             self.previewLoad = nil
+            self.previewFailed = image == nil
             guard let image else {
                 self.previewImage.image = NSImage(systemSymbolName: "photo",
-                                                  accessibilityDescription: "Görsel okunamadı")
+                                                  accessibilityDescription: L("Görsel okunamadı",
+                                                                              "Couldn’t read the image"))
                 return
             }
             // Retina için piksel boyutunun yarısı nokta boyutudur; küçük görseller büyütülmez.
@@ -656,8 +692,10 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         infoLabel.toolTip = infoLabel.stringValue
     }
 
-    private func showStatus(_ text: String, warning: Bool = false) {
+    private func showStatus(_ message: @autoclosure @escaping () -> String, warning: Bool = false) {
         statusWork?.cancel()
+        statusText = message
+        let text = message()
         status = PanelStatus(text: text, warning: warning)
         renderInfo()
         NSAccessibility.post(element: window, notification: .announcementRequested,
@@ -729,8 +767,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             guard pendingDeleteID == row.id, !isRepeat else {
                 if pendingDeleteID != row.id {
                     let combo = shortcuts.combo(.delete)
-                    let again = combo.isEmpty ? "yeniden Sil'i seçin" : "\(combo.display) tuşuna yeniden basın"
-                    showStatus("Silmek için \(again).\nSabitli öğe · Esc ile vazgeçebilirsiniz.", warning: true)
+                    showStatus(Self.confirmDeleteText(combo), warning: true)
                     pendingDeleteID = row.id
                 }
                 return
@@ -743,7 +780,15 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         thumbs.removeObject(forKey: NSNumber(value: row.id))
         // Silinen seçili değilse seçim yerinde kalır; seçiliyse sıradaki öğe seçilir.
         reload(select: selected == row.id ? nil : selected, fallback: index)
-        showStatus("Silindi · ⌘Z ile geri alın")
+        showStatus(L("Silindi · ⌘Z ile geri alın", "Deleted · Press ⌘Z to undo"))
+    }
+
+    private static func confirmDeleteText(_ combo: KeyCombo) -> String {
+        let again = combo.isEmpty
+            ? L("yeniden Sil'i seçin", "Choose Delete again")
+            : L("\(combo.display) tuşuna yeniden basın", "Press \(combo.display) again")
+        return L("Silmek için \(again).\nSabitli öğe · Esc ile vazgeçebilirsiniz.",
+                 "\(again) to delete.\nPinned item · Press Esc to cancel.")
     }
 
     /// Son silineni geri getirir ve gösterir. Geri alınacak bir şey yoksa false.
@@ -767,7 +812,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             search.stringValue = ""
             reload(select: id)
         }
-        showStatus("Geri alındı")
+        showStatus(L("Geri alındı", "Restored"))
         return true
     }
 }

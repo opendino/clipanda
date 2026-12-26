@@ -52,7 +52,7 @@ final class KeyPanel: NSPanel {
 @MainActor
 final class PillButton: NSView {
     private let symbolName: String
-    let title: String
+    private(set) var title: String
     private var tracking: NSTrackingArea?
     private var hovered = false { didSet { needsDisplay = true } }
     var onTap: (() -> Void)?
@@ -73,10 +73,10 @@ final class PillButton: NSView {
         didSet {
             invalidateIntrinsicContentSize()
             needsDisplay = true
-            setAccessibilityLabel(count > 0 ? "\(spoken), \(count) öğe" : spoken)
+            applyLabel()
         }
     }
-    private let spoken: String
+    private var spoken: String
     private let showsCount: Bool
 
     private let font = Design.strong
@@ -97,6 +97,19 @@ final class PillButton: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Dil değişince.
+    func rename(_ title: String, spoken: String? = nil) {
+        self.title = title
+        self.spoken = spoken ?? title
+        invalidateIntrinsicContentSize()
+        needsDisplay = true
+        applyLabel()
+    }
+
+    private func applyLabel() {
+        setAccessibilityLabel(count > 0 ? "\(spoken), \(L("\(count) öğe", plural(count, "item")))" : spoken)
+    }
 
     private var titleWidth: CGFloat {
         title.isEmpty ? 0 : ceil((title as NSString).size(withAttributes: [.font: font]).width)
@@ -243,14 +256,15 @@ final class EmptyStateView: NSView {
 /// Başlığın altındaki Erişilebilirlik izni uyarısı.
 @MainActor
 final class AccessibilityBanner: NSView {
-    static let text = "Otomatik yapıştırma için Erişilebilirlik izni gerekli"
-    let label = NSTextField(labelWithString: AccessibilityBanner.text)
-    let button = NSButton(title: "İzin ver…", target: nil, action: nil)
+    static var text: String {
+        L("Otomatik yapıştırma için Erişilebilirlik izni gerekli", "Automatic pasting needs Accessibility permission")
+    }
+    let label = NSTextField(labelWithString: "")
+    let button = NSButton(title: "", target: nil, action: nil)
+    private let icon = NSImageView()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        let icon = NSImageView()
-        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Uyarı")
         icon.contentTintColor = Design.warning
         label.font = Design.body
         label.textColor = Design.warning
@@ -260,7 +274,7 @@ final class AccessibilityBanner: NSView {
         button.controlSize = .small
         button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         button.refusesFirstResponder = true
-        button.toolTip = "Erişilebilirlik izni ver"
+        applyTexts()
         for v in [icon, label, button] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
@@ -277,6 +291,14 @@ final class AccessibilityBanner: NSView {
         ])
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    func applyTexts() {
+        label.stringValue = Self.text
+        button.title = L("İzin ver…", "Allow…")
+        button.toolTip = L("Erişilebilirlik izni ver", "Allow Accessibility access")
+        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill",
+                             accessibilityDescription: L("Uyarı", "Warning"))
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)

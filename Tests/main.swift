@@ -20,6 +20,8 @@ MainActor.assumeIsolated {
     // Uygulama temsilcisi testinde gerçek bir global kısayol kaydedilmesin.
     UserDefaults(suiteName: environment["CLIPANDA_DEFAULTS_SUITE"]!)!
         .set(try! JSONEncoder().encode(KeyCombo.none), forKey: "shortcut.globalShow")
+    // Beklenen metinler Türkçedir; sonuç Mac'in diline bağlı olmasın.
+    Localization.choose(.turkish, prefs: Prefs.shared)
     Kit.filter = CommandLine.arguments.dropFirst().first ?? ""
 
     let icon = NSImage(contentsOfFile: environment["CLIPANDA_ROOT"]! + "/Resources/AppIcon.icns")
@@ -37,6 +39,7 @@ MainActor.assumeIsolated {
     selectionTests()
     chainTests()
     installTests()
+    languageTests()
 
     Env.pasteboard.releaseGlobally()
     print("\n\(Kit.passed) test geçti, \(Kit.failed.count) test kaldı")

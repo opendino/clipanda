@@ -4,18 +4,21 @@ import ServiceManagement
 /// Menü ve Ayarlar penceresinin ortak kullandığı uyarılar ve eylemler.
 @MainActor
 enum Alerts {
-    /// Her uyarı önce uygulamayı öne alır; yoksa pencere arkada kalabilir.
-    @discardableResult
-    static func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
+    /// Uyarıyı gösteren kapı; testlerde değiştirilir.
+    static var present: (NSAlert) -> NSApplication.ModalResponse = { alert in
+        // Her uyarı önce uygulamayı öne alır; yoksa pencere arkada kalabilir.
         NSApplication.shared.activate(ignoringOtherApps: true)
         return alert.runModal()
     }
+
+    @discardableResult
+    static func run(_ alert: NSAlert) -> NSApplication.ModalResponse { present(alert) }
 
     static func show(_ title: String, _ text: String) {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
-        alert.addButton(withTitle: "Tamam")
+        alert.addButton(withTitle: L("Tamam", "OK"))
         run(alert)
     }
 
@@ -25,7 +28,7 @@ enum Alerts {
         alert.messageText = title
         alert.informativeText = text
         alert.addButton(withTitle: ok)
-        alert.addButton(withTitle: "Vazgeç")
+        alert.addButton(withTitle: L("Vazgeç", "Cancel")).keyEquivalent = "\u{1b}"
         return run(alert) == .alertFirstButtonReturn
     }
 }
@@ -39,8 +42,10 @@ enum HistoryActions {
     static func changeSize(to size: Int, store: Store, prefs: Prefs,
                            confirm: Confirm = Alerts.confirm) -> Bool {
         let doomed = store.countBeyond(size)
-        if doomed > 0, !confirm("Geçmiş boyutu \(size) olsun mu?",
-                                "\(doomed) öğe silinecek. Sabitlenen öğeler kalır.", "Sil ve Uygula") {
+        if doomed > 0, !confirm(L("Geçmiş boyutu \(size) olsun mu?", "Change the history size to \(size)?"),
+                                L("\(doomed) öğe silinecek. Sabitlenen öğeler kalır.",
+                                  "\(plural(doomed, "item")) will be deleted. Pinned items are kept."),
+                                L("Sil ve Uygula", "Delete and Apply")) {
             return false
         }
         prefs.historySize = size
@@ -51,8 +56,10 @@ enum HistoryActions {
 
     @discardableResult
     static func clear(store: Store, confirm: Confirm = Alerts.confirm) -> Bool {
-        guard confirm("Geçmiş temizlensin mi?",
-                      "Sabitlenen öğeler kalır, diğer tüm kayıtlar silinir.", "Temizle") else { return false }
+        guard confirm(L("Geçmiş temizlensin mi?", "Clear the history?"),
+                      L("Sabitlenen öğeler kalır, diğer tüm kayıtlar silinir.",
+                        "Pinned items are kept. All other items are deleted."),
+                      L("Temizle", "Clear")) else { return false }
         store.clearUnpinned()
         return true
     }
@@ -61,8 +68,14 @@ enum HistoryActions {
 /// "Girişte başlat" — menü ve Ayarlar aynı yolu kullanır.
 @MainActor
 enum LoginItem {
+    // Sistem hizmetine dokunan işler; testler değiştirir.
+    static var status: () -> SMAppService.Status = { SMAppService.mainApp.status }
+    static var register: () throws -> Void = { try SMAppService.mainApp.register() }
+    static var unregister: () throws -> Void = { try SMAppService.mainApp.unregister() }
+    static var openSystemSettings: () -> Void = { SMAppService.openSystemSettingsLoginItems() }
+
     static var state: NSControl.StateValue {
-        switch SMAppService.mainApp.status {
+        switch status() {
         case .enabled: return .on
         case .requiresApproval: return .mixed
         default: return .off
@@ -70,25 +83,26 @@ enum LoginItem {
     }
 
     static func set(_ enabled: Bool) {
-        let service = SMAppService.mainApp
         do {
             if !enabled {
-                try service.unregister()
+                try unregister()
                 return
             }
-            if service.status != .requiresApproval { try service.register() }
+            if status() != .requiresApproval { try register() }
         } catch {
             // Onay bekleyen kayıt hata da verebilir; o durumda aşağıda ayarlara yönlendirilir.
-            if service.status != .requiresApproval {
-                Alerts.show("Girişte başlat ayarı değiştirilemedi", error.localizedDescription)
+            if status() != .requiresApproval {
+                Alerts.show(L("Girişte başlat ayarı değiştirilemedi", "Couldn’t change the Open at Login setting"),
+                            error.localizedDescription)
                 return
             }
         }
-        if enabled, service.status == .requiresApproval,
-           Alerts.confirm("Onay gerekiyor",
-                          "Girişte başlatmak için Sistem Ayarları › Giriş Öğeleri bölümünde \(Branding.name) uygulamasına izin verin.",
-                          ok: "Ayarları Aç") {
-            SMAppService.openSystemSettingsLoginItems()
+        if enabled, status() == .requiresApproval,
+           Alerts.confirm(L("Onay gerekiyor", "Approval needed"),
+                          L("Girişte başlatmak için Sistem Ayarları › Giriş Öğeleri bölümünde \(Branding.name) uygulamasına izin verin.",
+                            "To open at login, allow \(Branding.name) in System Settings › General › Login Items."),
+                          ok: L("Ayarları Aç", "Open Settings")) {
+            openSystemSettings()
         }
     }
 }

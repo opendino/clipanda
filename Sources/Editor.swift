@@ -23,15 +23,23 @@ final class Editor: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private var savedText: String
     private var asking = false
     private var finished = false
+    private let rich: Bool
+    private let appName: String?
+    private let saveButton = NSButton(title: "", target: nil, action: nil)
+    private let cancelButton = NSButton(title: "", target: nil, action: nil)
+    private let format = NSTextField(labelWithString: "")
+    private let note = NSTextField(wrappingLabelWithString: "")
+    private let hint = NSTextField(labelWithString: "")
     var onDone: (() -> Void)?
     /// Kaydedilmemiş değişiklik sorusu; testlerde değiştirilir.
     var askUnsaved: () -> UnsavedChoice = {
         let alert = NSAlert()
-        alert.messageText = "Değişiklikler kaydedilsin mi?"
-        alert.informativeText = "Kaydetmezseniz yaptığınız değişiklikler kaybolur."
-        alert.addButton(withTitle: "Kaydet")
-        alert.addButton(withTitle: "Kaydetme")
-        alert.addButton(withTitle: "Vazgeç").keyEquivalent = "\u{1b}"
+        alert.messageText = L("Değişiklikler kaydedilsin mi?", "Do you want to save your changes?")
+        alert.informativeText = L("Kaydetmezseniz yaptığınız değişiklikler kaybolur.",
+                                  "Your changes will be lost if you don’t save them.")
+        alert.addButton(withTitle: L("Kaydet", "Save"))
+        alert.addButton(withTitle: L("Kaydetme", "Don’t Save"))
+        alert.addButton(withTitle: L("Vazgeç", "Cancel")).keyEquivalent = "\u{1b}"
         switch Alerts.run(alert) {
         case .alertFirstButtonReturn: return .save
         case .alertSecondButtonReturn: return .discard
@@ -43,12 +51,14 @@ final class Editor: NSObject, NSWindowDelegate, NSTextViewDelegate {
         self.store = store
         self.id = id
         savedText = text
+        let row = store.row(id)
+        rich = row?.hasRTF == true || row?.hasHTML == true
+        appName = row?.app
         window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 414),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         super.init()
 
-        window.title = "Metni düzenle"
         window.backgroundColor = Design.canvas
         window.contentMinSize = NSSize(width: 420, height: 260)
         window.isReleasedWhenClosed = false
@@ -60,7 +70,6 @@ final class Editor: NSObject, NSWindowDelegate, NSTextViewDelegate {
         textView.insertionPointColor = Design.accent
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 6, height: 6)
-        textView.setAccessibilityLabel("Öğe metni")
         textView.isRichText = false
         textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -91,12 +100,15 @@ final class Editor: NSObject, NSWindowDelegate, NSTextViewDelegate {
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
         // ↩ satır açar; Kaydet ⌘S ya da ⌘↩ ile.
-        let save = NSButton(title: "Kaydet", target: self, action: #selector(save))
+        let save = saveButton
+        save.target = self
+        save.action = #selector(self.save)
         save.bezelStyle = .rounded
-        save.toolTip = "⌘S ya da ⌘↩"
         save.bezelColor = Design.selection
         save.widthAnchor.constraint(greaterThanOrEqualToConstant: 84).isActive = true
-        let cancel = NSButton(title: "Vazgeç", target: self, action: #selector(cancel))
+        let cancel = cancelButton
+        cancel.target = self
+        cancel.action = #selector(self.cancel)
         cancel.bezelStyle = .rounded
         let bar = NSStackView(views: [cancel, save])
         bar.spacing = 8
@@ -104,25 +116,19 @@ final class Editor: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
         guard let content = window.contentView else { return }
         let sheet = Surface(Design.paper, radius: Design.cardRadius, stroke: Design.line)
-        let row = store.row(id)
-        let rich = row?.hasRTF == true || row?.hasHTML == true
         let icon = NSImageView()
         icon.image = NSImage(systemSymbolName: rich ? "doc.richtext" : "text.alignleft", accessibilityDescription: nil)
         icon.contentTintColor = Design.accent
-        let format = NSTextField(labelWithString: rich ? "Zengin metin" : "Düz metin")
         format.font = Design.strong
         format.textColor = Design.ink
-        let note = NSTextField(wrappingLabelWithString: rich ? "Değişiklikler düz metin olarak kaydedilir." : (row?.app ?? ""))
         note.font = Design.caption
         note.textColor = rich ? Design.warning : Design.muted
         note.lineBreakMode = .byTruncatingTail
         note.maximumNumberOfLines = 2
-        note.toolTip = note.stringValue
         note.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let title = NSStackView(views: [icon, format, note])
         title.spacing = Design.gap
         title.alignment = .centerY
-        let hint = NSTextField(labelWithString: "⌘S veya ⌘↩ ile kaydedin")
         hint.font = Design.caption
         hint.textColor = Design.muted
         for item in [title, sheet, bar, hint] as [NSView] {
@@ -150,6 +156,23 @@ final class Editor: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
         window.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         textView.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+        applyTexts()
+        NotificationCenter.default.addObserver(self, selector: #selector(applyTexts),
+                                               name: Localization.didChange, object: nil)
+    }
+
+    /// Yalnız etiketler; açık düzenleyicideki metne ve kaydedilmemiş değişikliğe dokunulmaz.
+    @objc private func applyTexts() {
+        window.title = L("Metni düzenle", "Edit Text")
+        textView.setAccessibilityLabel(L("Öğe metni", "Item text"))
+        saveButton.title = L("Kaydet", "Save")
+        saveButton.toolTip = L("⌘S ya da ⌘↩", "⌘S or ⌘↩")
+        cancelButton.title = L("Vazgeç", "Cancel")
+        format.stringValue = rich ? L("Zengin metin", "Rich text") : L("Düz metin", "Plain text")
+        note.stringValue = rich ? L("Değişiklikler düz metin olarak kaydedilir.", "Changes are saved as plain text.")
+            : (appName ?? "")
+        note.toolTip = note.stringValue
+        hint.stringValue = L("⌘S veya ⌘↩ ile kaydedin", "Press ⌘S or ⌘↩ to save")
     }
 
     func textDidChange(_ notification: Notification) {

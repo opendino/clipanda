@@ -24,7 +24,8 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
 
     private var recorders: [ShortcutAction: ShortcutRecorder] = [:]
     private var errorLabels: [ShortcutAction: NSTextField] = [:]
-    private var shortcutErrors: [ShortcutAction: String] = [:]
+    /// Metin değil neden saklanır: dil değişince satırdaki ileti de çevrilir.
+    private var shortcutErrors: [ShortcutAction: Reason] = [:]
     private var axStatusLabel: NSTextField?
     private var axButton: NSButton?
     private var memoryLabel: NSTextField?
@@ -35,6 +36,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
     private var loginBox: NSSwitch?
     private var loginNote: NSTextField?
     private var pauseBox: NSSwitch?
+    private var languagePopup: NSPopUpButton?
 
     static let sizes = [100, 250, 500, 1000, 2000]
 
@@ -45,9 +47,9 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
 
         var title: String {
             switch self {
-            case .general: return "Genel"
-            case .shortcuts: return "Kısayollar"
-            case .about: return "Hakkında"
+            case .general: return L("Genel", "General")
+            case .shortcuts: return L("Kısayollar", "Shortcuts")
+            case .about: return L("Hakkında", "About")
             }
         }
 
@@ -69,6 +71,8 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         self.shortcuts = shortcuts
         self.paster = paster
         super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(languageDidChange),
+                                               name: Localization.didChange, object: nil)
     }
 
     func show(tab: Tab? = nil) {
@@ -92,7 +96,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 560),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = "\(Branding.name) Ayarları"
+        w.title = Self.windowTitle
         w.backgroundColor = Design.canvas
         w.titleVisibility = .hidden
         w.toolbarStyle = .unified
@@ -138,7 +142,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         guard itemIdentifier == navigation else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        item.label = "Ayarlar"
+        item.label = L("Ayarlar", "Settings")
         let group = ToolbarTabs()
         item.isBordered = false
         group.spacing = Design.unit
@@ -188,6 +192,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         loginBox = nil
         loginNote = nil
         pauseBox = nil
+        languagePopup = nil
         tabs = nil
         buttons.removeAll()
         window = nil
@@ -195,6 +200,40 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let callback = onClose
         onClose = nil
         callback?()
+    }
+
+    // MARK: - Language
+
+    private static var windowTitle: String { L("\(Branding.name) Ayarları", "\(Branding.name) Settings") }
+
+    /// Açık pencere yerinde yeniden kurulur; seçili sekme ve kaydırma konumu korunur.
+    @objc private func languageDidChange() {
+        guard let window, let tabs else { return }
+        stopRecording()
+        window.title = Self.windowTitle
+        recorders.removeAll()
+        errorLabels.removeAll()
+        for (tab, item) in zip(Tab.allCases, tabs.tabViewItems) {
+            let offset = (item.view as? NSScrollView)?.contentView.bounds.origin
+            let scroll = scrolled(pane(for: tab))
+            item.label = tab.title
+            item.view = scroll
+            if let offset {
+                scroll.layoutSubtreeIfNeeded()
+                scroll.contentView.scroll(to: offset)
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+        }
+        // Araç çubuğu öğesi yeni adlarla ve yeni genişlikte baştan kurulur.
+        if let toolbar = window.toolbar, !toolbar.items.isEmpty {
+            buttons.removeAll()
+            toolbar.removeItem(at: 0)
+            toolbar.insertItem(withItemIdentifier: navigation, at: 0)
+        }
+        refreshGeneral()
+        refreshAccessibility()
+        refreshShortcuts()
+        updateMemory()
     }
 
     // MARK: - Panes
@@ -209,19 +248,20 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
 
     private func generalPane() -> NSView {
         let size = NSPopUpButton(frame: .zero, pullsDown: false)
-        size.addItems(withTitles: Self.sizes.map { "\($0) öğe" })
+        size.addItems(withTitles: Self.sizes.map { L("\($0) öğe", plural($0, "item")) })
         sizePopup = size
         size.target = self
         size.action = #selector(historySizeChanged(_:))
-        size.widthAnchor.constraint(equalToConstant: 110).isActive = true
+        // İngilizce "2000 items" 110 puntoya sığmaz.
+        size.widthAnchor.constraint(equalToConstant: Localization.current == .turkish ? 110 : 120).isActive = true
 
         let auto = toggle()
         autoBox = auto
         auto.action = #selector(autoPasteChanged(_:))
-        auto.toolTip = "Otomatik yapıştır"
+        auto.toolTip = L("Otomatik yapıştır", "Paste automatically")
 
         let axStatus = smallLabel("", color: Design.muted)
-        let axAllow = button("İzin ver…", action: #selector(askAccessibility))
+        let axAllow = button(L("İzin ver…", "Allow…"), action: #selector(askAccessibility))
         axStatusLabel = axStatus
         axButton = axAllow
         let axControls = NSStackView(views: [axStatus, axAllow])
@@ -233,8 +273,8 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let login = toggle()
         loginBox = login
         login.action = #selector(loginChanged(_:))
-        login.setAccessibilityLabel("Girişte başlat")
-        let pending = smallLabel("Onay bekliyor", color: Design.warning)
+        login.setAccessibilityLabel(L("Girişte başlat", "Open at login"))
+        let pending = smallLabel(L("Onay bekliyor", "Waiting for approval"), color: Design.warning)
         loginNote = pending
         let loginControls = NSStackView(views: [pending, login])
         loginControls.alignment = .centerY
@@ -243,40 +283,54 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let pause = toggle()
         pauseBox = pause
         pause.action = #selector(pauseChanged(_:))
-        pause.toolTip = "Kaydetmeyi duraklat"
+        pause.toolTip = L("Kaydetmeyi duraklat", "Pause recording")
 
         let position = NSPopUpButton(frame: .zero, pullsDown: false)
-        position.addItems(withTitles: ["İmleç yanı", "Ekran ortası"])
+        position.addItems(withTitles: [L("İmleç yanı", "Near the pointer"), L("Ekran ortası", "Center of screen")])
         position.selectItem(at: prefs.panelPosition == 1 ? 1 : 0)
         position.target = self
         position.action = #selector(panelPositionChanged(_:))
         position.widthAnchor.constraint(equalToConstant: 150).isActive = true
 
-        let clear = button("Geçmişi temizle…", action: #selector(clearHistory))
+        let language = NSPopUpButton(frame: .zero, pullsDown: false)
+        // Dil adları kendi dilinde yazılır: yanlış seçen geri dönebilsin.
+        language.addItems(withTitles: [L("Sistem", "System"), "Türkçe", "English"])
+        language.selectItem(at: LanguageChoice.allCases.firstIndex(of: prefs.language) ?? 0)
+        language.target = self
+        language.action = #selector(languageChanged(_:))
+        language.widthAnchor.constraint(equalToConstant: 150).isActive = true
+        languagePopup = language
+
+        let clear = button(L("Geçmişi temizle…", "Clear History…"), action: #selector(clearHistory))
 
         clear.hasDestructiveAction = true
         let paste = group([
-            settingRow("Otomatik yapıştır", auto, "doc.on.clipboard"),
-            settingRow("Erişilebilirlik", axControls, "accessibility")
+            settingRow(L("Otomatik yapıştır", "Paste automatically"), auto, "doc.on.clipboard"),
+            settingRow(L("Erişilebilirlik", "Accessibility"), axControls, "accessibility")
         ])
         let behavior = group([
-            settingRow("Panel konumu", position, "rectangle.on.rectangle"),
-            settingRow("Girişte başlat", loginControls, "power")
+            settingRow(L("Panel konumu", "Panel position"), position, "rectangle.on.rectangle"),
+            settingRow(L("Girişte başlat", "Open at login"), loginControls, "power"),
+            settingRow("Dil / Language", language, "globe")
         ])
         let history = group([
-            settingRow("Geçmiş boyutu", size, "clock.arrow.circlepath"),
-            settingRow("Kaydetmeyi duraklat", pause, "pause.circle"),
-            settingRow("Sabitlenen öğeler korunur.", clear, "trash", note: true)
+            settingRow(L("Geçmiş boyutu", "History size"), size, "clock.arrow.circlepath"),
+            settingRow(L("Kaydetmeyi duraklat", "Pause recording"), pause, "pause.circle"),
+            settingRow(L("Sabitlenen öğeler korunur.", "Pinned items are kept."), clear, "trash", note: true)
         ])
-        return paddedStack([section("Yapıştırma", paste), section("Panel ve başlangıç", behavior),
-                            section("Geçmiş", history)], spacing: 18)
+        return paddedStack([section(L("Yapıştırma", "Pasting"), paste),
+                            section(L("Panel ve başlangıç", "Panel and startup"), behavior),
+                            section(L("Geçmiş", "History"), history)], spacing: 18)
     }
 
     private func shortcutsPane() -> NSView {
-        let intro = smallLabel("Kutuya tıklayıp tuşlara basın. Esc iptal eder, ⌫ kısayolu siler.", color: Design.muted)
+        let intro = smallLabel(L("Kutuya tıklayıp tuşlara basın. Esc iptal eder, ⌫ kısayolu siler.",
+                                 "Click a box and press the keys. Esc cancels, ⌫ removes the shortcut."),
+                               color: Design.muted)
         let global = group([shortcutRow(.globalShow)])
         let local = group(ShortcutAction.allCases.filter { !$0.isGlobal }.map(shortcutRow))
-        return paddedStack([section("Tüm uygulamalarda", global), section("Panel açıkken", local), intro],
+        return paddedStack([section(L("Tüm uygulamalarda", "In all apps"), global),
+                            section(L("Panel açıkken", "While the panel is open"), local), intro],
                            spacing: Design.margin)
     }
 
@@ -294,10 +348,11 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         recorder.heightAnchor.constraint(equalToConstant: 26).isActive = true
         recorders[action] = recorder
 
-        let reset = button("Varsayılan", action: #selector(resetShortcut(_:)))
+        let reset = button(L("Varsayılan", "Default"), action: #selector(resetShortcut(_:)))
         reset.isBordered = false
         reset.contentTintColor = Design.accent
-        reset.setAccessibilityLabel("\(action.label) için varsayılana dön")
+        reset.setAccessibilityLabel(L("\(action.label) için varsayılana dön",
+                                      "Restore the default for \(action.label)"))
         reset.identifier = NSUserInterfaceItemIdentifier(action.rawValue)
         reset.setContentCompressionResistancePriority(.required, for: .horizontal)
 
@@ -314,7 +369,8 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
 
         var parts: [NSView] = [line, error]
         if action.isGlobal {
-            parts.append(smallLabel("En az ⌘, ⌃ veya ⌥ içermeli. ⌫ ile kapatılır.", color: Design.muted))
+            parts.append(smallLabel(L("En az ⌘, ⌃ veya ⌥ içermeli. ⌫ ile kapatılır.",
+                                      "Must include ⌘, ⌃ or ⌥. Press ⌫ to turn it off."), color: Design.muted))
         }
         return verticalStack(parts, spacing: Design.unit)
     }
@@ -325,7 +381,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         logo.imageScaling = .scaleProportionallyUpOrDown
         logo.heightAnchor.constraint(equalToConstant: 124).isActive = true
         let title = label(Branding.name, font: Design.display)
-        let subtitle = label("Hafif pano yöneticisi", color: Design.muted)
+        let subtitle = label(L("Hafif pano yöneticisi", "Lightweight clipboard manager"), color: Design.muted)
         title.alignment = .center
         subtitle.alignment = .center
         let identity = verticalStack([logo, title, subtitle], spacing: Design.unit)
@@ -333,8 +389,9 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let memory = label("", font: Design.strong)
         memoryLabel = memory
         let facts = group([
-            settingRow("Sürüm", label(version ?? "Yerel derleme", font: Design.strong), "tag"),
-            settingRow("Bellek kullanımı", memory, "memorychip")
+            settingRow(L("Sürüm", "Version"),
+                       label(version ?? L("Yerel derleme", "Local build"), font: Design.strong), "tag"),
+            settingRow(L("Bellek kullanımı", "Memory usage"), memory, "memorychip")
         ])
         return paddedStack([identity, facts], spacing: 24)
     }
@@ -371,6 +428,11 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         prefs.panelPosition = sender.indexOfSelectedItem == 1 ? 1 : 0
     }
 
+    @objc private func languageChanged(_ sender: NSPopUpButton) {
+        guard LanguageChoice.allCases.indices.contains(sender.indexOfSelectedItem) else { return }
+        Localization.choose(LanguageChoice.allCases[sender.indexOfSelectedItem], prefs: prefs)
+    }
+
     @objc private func clearHistory() {
         HistoryActions.clear(store: store)
     }
@@ -382,13 +444,15 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         let state = loginState()
         loginNote?.isHidden = state != .mixed
         loginBox?.state = state == .on ? .on : .off
-        loginBox?.toolTip = state == .mixed ? "Sistem Ayarları’nda onay bekliyor" : "Girişte başlat"
+        loginBox?.toolTip = state == .mixed
+            ? L("Sistem Ayarları’nda onay bekliyor", "Waiting for approval in System Settings")
+            : L("Girişte başlat", "Open at login")
         pauseBox?.state = watcher.paused ? .on : .off
     }
 
     private func refreshAccessibility() {
         let trusted = paster.isTrusted()
-        axStatusLabel?.stringValue = trusted ? "İzin verildi" : "İzin gerekli"
+        axStatusLabel?.stringValue = trusted ? L("İzin verildi", "Allowed") : L("İzin gerekli", "Permission needed")
         axStatusLabel?.textColor = trusted ? Design.success : Design.warning
         axButton?.isHidden = trusted
     }
@@ -399,19 +463,19 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         guard let raw = sender.identifier?.rawValue,
               let action = ShortcutAction(rawValue: raw) else { return }
         stopRecording()
-        shortcutErrors[action] = shortcuts.reset(action)
-        refreshShortcuts()
+        assign(action.defaultCombo, to: action)
     }
 
-    private func commit(_ combo: KeyCombo, for action: ShortcutAction) {
-        shortcutErrors[action] = shortcuts.set(combo, for: action)
+    private func assign(_ combo: KeyCombo, to action: ShortcutAction) {
+        shortcutErrors[action] = shortcuts.refusal(combo, for: action)
+        shortcuts.set(combo, for: action) // reddedilen kombinasyon kaydedilmez
         refreshShortcuts()
     }
 
     private func refreshShortcuts() {
         for action in ShortcutAction.allCases {
             recorders[action]?.combo = shortcuts.combo(action)
-            var message = shortcutErrors[action]
+            var message = shortcutErrors[action]?()
             if message == nil, action.isGlobal { message = shortcuts.globalRegistrationError }
             errorLabels[action]?.stringValue = message ?? ""
             errorLabels[action]?.isHidden = message == nil
@@ -436,12 +500,12 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
         }
         if keyCode == UInt16(kVK_Delete) && flags.isEmpty {
             stopRecording()
-            commit(.none, for: action)
+            assign(.none, to: action)
             return true
         }
         let combo = KeyCombo(keyCode: keyCode, modifiers: rawFlags)
         stopRecording()
-        commit(combo, for: action)
+        assign(combo, to: action)
         return true
     }
 
@@ -477,7 +541,7 @@ final class Settings: NSObject, NSWindowDelegate, NSToolbarDelegate {
 
     private func updateMemory() {
         let mb = Self.footprintMB()
-        memoryLabel?.stringValue = String(format: "%.1f MB", locale: Locale(identifier: "tr_TR"), mb)
+        memoryLabel?.stringValue = String(format: "%.1f MB", locale: Localization.current.locale, mb)
     }
 
     private static func footprintMB() -> Double {
@@ -643,8 +707,10 @@ private final class ShortcutRecorder: NSView {
 
     private func refresh() {
         needsDisplay = true
-        setAccessibilityValue(isRecording ? "Tuşlara basın…" : combo.display)
+        setAccessibilityValue(isRecording ? Self.prompt : combo.display)
     }
+
+    private static var prompt: String { L("Tuşlara basın…", "Press keys…") }
 
     override var acceptsFirstResponder: Bool { true }
     override func accessibilityPerformPress() -> Bool { onPress?(); return true }
@@ -677,7 +743,7 @@ private final class ShortcutRecorder: NSView {
         path.lineWidth = isRecording ? 2 : 1
         path.stroke()
 
-        let text = isRecording ? "Tuşlara basın…" : combo.display
+        let text = isRecording ? Self.prompt : combo.display
         let attributes: [NSAttributedString.Key: Any] = [
             .font: Design.strong,
             .foregroundColor: isRecording ? Design.accent : Design.ink,

@@ -26,8 +26,6 @@ extension HistoryPanel {
         headerLabel.lineBreakMode = .byTruncatingTail
         headerLabel.toolTip = Branding.name
         headerLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        configureAction(settingsButton, "gearshape", "Ayarlar", nil)
-        settingsButton.action = #selector(settingsTapped)
         let divider = Surface(Design.line)
         let searchIcon = NSImageView()
         searchIcon.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
@@ -36,15 +34,12 @@ extension HistoryPanel {
         (search.cell as? NSSearchFieldCell)?.searchButtonCell = nil
         search.font = Design.search
         search.textColor = Design.ink
-        search.placeholderAttributedString = NSAttributedString(string: "Geçmişte ara…",
-            attributes: [.font: Design.search, .foregroundColor: Design.muted])
         search.isBezeled = false
         search.drawsBackground = false
         search.focusRingType = .none
         search.delegate = self
         search.target = self
         search.action = #selector(searchFieldAction)
-        search.setAccessibilityLabel("Geçmişte ara")
         search.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         place([headerIcon, headerLabel, divider, searchIcon, search, settingsButton], in: header)
         for v in header.subviews {
@@ -71,9 +66,7 @@ extension HistoryPanel {
 
         for (i, button) in tabButtons.enumerated() {
             button.onTap = { [weak self] in self?.selectTab(i) }
-            button.toolTip = "\(button.title) (⌃\(i + 1))"
         }
-        pinButton.toolTip = "Yalnızca sabitlenenler"
         pinButton.onTap = { [weak self] in self?.togglePinnedFilter() }
         place(tabButtons + [pinButton], in: tabsRow)
         var previous: NSView?
@@ -118,7 +111,6 @@ extension HistoryPanel {
         previewText.font = Design.mono
         previewText.textColor = Design.ink
         previewText.textContainerInset = NSSize(width: Design.unit, height: Design.gap)
-        previewText.setAccessibilityLabel("Önizleme")
 
         previewImage.imageScaling = .scaleProportionallyDown
         previewImage.wantsLayer = true
@@ -127,7 +119,6 @@ extension HistoryPanel {
         shadow.shadowBlurRadius = 6
         shadow.shadowOffset = NSSize(width: 0, height: -2)
         previewImage.shadow = shadow
-        previewImage.setAccessibilityLabel("Görsel önizleme")
         // Büyük görsel paneli büyütemez.
         for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
             previewImage.setContentCompressionResistancePriority(.init(1), for: orientation)
@@ -247,6 +238,30 @@ extension HistoryPanel {
             footer.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -18),
             footer.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -10),
         ])
+        applyTexts()
+    }
+
+    /// Bir kez kurulan görünümlerin yazıları; dil değişince yeniden uygulanır.
+    func applyTexts() {
+        configureAction(settingsButton, "gearshape", L("Ayarlar", "Settings"), nil)
+        settingsButton.action = #selector(settingsTapped)
+        let placeholder = L("Geçmişte ara…", "Search history…")
+        search.placeholderAttributedString = NSAttributedString(string: placeholder,
+            attributes: [.font: Design.search, .foregroundColor: Design.muted])
+        search.setAccessibilityLabel(L("Geçmişte ara", "Search history"))
+        let names = [L("Metin", "Text"), L("Görseller", "Images"), L("Linkler", "Links")]
+        for (i, button) in tabButtons.enumerated() {
+            button.rename(names[i])
+            button.toolTip = "\(button.title) (⌃\(i + 1))"
+        }
+        pinButton.rename("", spoken: L("Yalnızca sabitlenenler", "Pinned items only"))
+        pinButton.toolTip = L("Yalnızca sabitlenenler", "Pinned items only")
+        banner.applyTexts()
+        undoButton.title = L("Geri al", "Undo")
+        previewText.setAccessibilityLabel(L("Önizleme", "Preview"))
+        previewImage.setAccessibilityLabel(L("Görsel önizleme", "Image preview"))
+        table.setAccessibilityLabel(L("Geçmiş listesi", "History list"))
+        grid.setAccessibilityLabel(L("Görseller", "Images"))
     }
 
     func configureAction(_ button: NSButton, _ symbol: String, _ title: String, _ shortcut: ShortcutAction?) {
@@ -290,7 +305,6 @@ extension HistoryPanel {
         table.frame = NSRect(x: 0, y: 0, width: Design.listWidth, height: 400)
         table.autoresizingMask = [.width]
         table.menuProvider = { [weak self] in self?.contextMenu(forItemAt: $0) }
-        table.setAccessibilityLabel("Geçmiş listesi")
 
         let layout = NSCollectionViewFlowLayout()
         layout.minimumInteritemSpacing = Design.gap
@@ -308,7 +322,6 @@ extension HistoryPanel {
         grid.register(ImageCell.self, forItemWithIdentifier: ImageCell.reuseID)
         grid.doubleClickHandler = { [weak self] in self?.doubleClicked(at: $0) }
         grid.menuProvider = { [weak self] in self?.contextMenu(forItemAt: $0) }
-        grid.setAccessibilityLabel("Görseller")
 
         for (scroll, document) in [(listScroll, table as NSView), (gridScroll, grid as NSView)] {
             scroll.scrollerStyle = .overlay

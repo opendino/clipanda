@@ -15,8 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var editor: Editor?
     private var lastRecents: [ClipRow] = []
     private let oldAppGuard = OldAppGuard()
+    private var mainMenu: NSMenu?
 
-    override init() {
+    override convenience init() { self.init(register: nil) }
+
+    /// `register` yalnız testlerde verilir; verilmezse Carbon'a kaydedilir.
+    init(register: ((KeyCombo) -> HotKeyRegistration?)?) {
         let prefs = Prefs.shared
         let shortcuts = Shortcuts.shared
         let store = Store(legacy: LegacyData.standard)
@@ -29,11 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.watcher = watcher
         self.panel = panel
         paster = Paster(store: store, watcher: watcher, prefs: prefs) { Keyboard.postPaste() }
-        globalShortcut = GlobalShortcut(shortcuts: shortcuts) { [weak panel] combo in
+        globalShortcut = GlobalShortcut(shortcuts: shortcuts, register: register ?? { [weak panel] combo in
             let key = HotKey(combo) { panel?.toggle() }
             return key.registered ? key : nil
-        }
+        })
         super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(languageChanged),
+                                               name: Localization.didChange, object: nil)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -67,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let warning = store.openWarning {
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { Alerts.show("Geçmiş veritabanı", warning) }
+                MainActor.assumeIsolated { Alerts.show(L("Geçmiş veritabanı", "History database"), warning) }
             }
         }
     }
@@ -125,24 +131,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let combo = shortcuts.combo(.globalShow)
-        add(combo.isEmpty ? "Geçmişi Göster" : "Geçmişi Göster (\(combo.display))", #selector(togglePanel))
+        let show = L("Geçmişi Göster", "Show History")
+        add(combo.isEmpty ? show : "\(show) (\(combo.display))", #selector(togglePanel))
         if globalShortcut.isBroken {
-            add("Kısayol çalışmıyor…", #selector(openShortcutSettings))
+            add(L("Kısayol çalışmıyor…", "Shortcut Not Working…"), #selector(openShortcutSettings))
         }
         if paster.needsAccessibility {
-            add("Otomatik yapıştırma için izin ver…", #selector(requestAccessibility))
+            add(L("Otomatik yapıştırma için izin ver…", "Allow Automatic Pasting…"),
+                #selector(requestAccessibility))
         }
         menu.addItem(.separator())
 
         lastRecents = store.recent(10)
         for (i, row) in lastRecents.enumerated() {
-            let title = row.kind == .image ? "Görsel \(row.preview)" : String(row.preview.prefix(50))
+            let title = row.kind == .image ? L("Görsel \(row.preview)", "Image \(row.preview)")
+                : String(row.title.prefix(50))
             add(title, #selector(recentActivated)).tag = i
         }
         if !lastRecents.isEmpty { menu.addItem(.separator()) }
 
-        add("Kaydetmeyi Duraklat", #selector(togglePause)).state = watcher.paused ? .on : .off
-        add("Otomatik Yapıştır", #selector(toggleAutoPaste)).state = prefs.autoPaste ? .on : .off
+        add(L("Kaydetmeyi Duraklat", "Pause Recording"), #selector(togglePause)).state = watcher.paused ? .on : .off
+        add(L("Otomatik Yapıştır", "Paste Automatically"), #selector(toggleAutoPaste)).state = prefs.autoPaste ? .on : .off
 
         let sizeSub = NSMenu()
         for s in Settings.sizes {
@@ -152,16 +161,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             it.state = s == prefs.historySize ? .on : .off
             sizeSub.addItem(it)
         }
-        let sizeItem = NSMenuItem(title: "Geçmiş Boyutu", action: nil, keyEquivalent: "")
+        let sizeItem = NSMenuItem(title: L("Geçmiş Boyutu", "History Size"), action: nil, keyEquivalent: "")
         sizeItem.submenu = sizeSub
         menu.addItem(sizeItem)
 
-        add("Girişte Başlat", #selector(toggleLogin)).state = LoginItem.state
+        add(L("Girişte Başlat", "Open at Login"), #selector(toggleLogin)).state = LoginItem.state
 
         menu.addItem(.separator())
-        add("Ayarlar…", #selector(openSettings), key: ",")
-        add("Geçmişi Temizle…", #selector(clearHistory))
-        menu.addItem(NSMenuItem(title: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        add(L("Ayarlar…", "Settings…"), #selector(openSettings), key: ",")
+        add(L("Geçmişi Temizle…", "Clear History…"), #selector(clearHistory))
+        menu.addItem(NSMenuItem(title: L("Çıkış", "Quit \(Branding.name)"),
+                                action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func togglePanel() { panel.toggle() }
@@ -215,37 +225,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func shortcutsChanged() { globalShortcut.apply() }
 
     /// Gizli ana menü: pencerelerde ⌘Z/⌘X/⌘C/⌘V/⌘A, ⌘, ve ⌘W çalışması için gerekli.
-    private func installMainMenu() {
+    func installMainMenu() {
         let main = NSMenu()
 
         let appItem = NSMenuItem(title: Branding.name, action: nil, keyEquivalent: "")
         let appSub = NSMenu()
-        let prefsItem = NSMenuItem(title: "Ayarlar…", action: #selector(openSettings), keyEquivalent: ",")
+        let prefsItem = NSMenuItem(title: L("Ayarlar…", "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         prefsItem.target = self
         appSub.addItem(prefsItem)
-        appSub.addItem(NSMenuItem(title: "Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        appSub.addItem(NSMenuItem(title: L("Kapat", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
         appSub.addItem(.separator())
-        appSub.addItem(NSMenuItem(title: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appSub.addItem(NSMenuItem(title: L("Çıkış", "Quit \(Branding.name)"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appSub
         main.addItem(appItem)
 
-        let edit = NSMenuItem(title: "Düzenle", action: nil, keyEquivalent: "")
-        let sub = NSMenu(title: "Düzenle")
+        let edit = NSMenuItem(title: L("Düzenle", "Edit"), action: nil, keyEquivalent: "")
+        let sub = NSMenu(title: L("Düzenle", "Edit"))
         func add(_ title: String, _ selector: Selector, _ key: String) {
             let it = NSMenuItem(title: title, action: selector, keyEquivalent: key)
             it.keyEquivalentModifierMask = .command
             sub.addItem(it)
         }
-        add("Geri Al", Selector(("undo:")), "z")
-        add("Yinele", Selector(("redo:")), "Z")
+        add(L("Geri Al", "Undo"), Selector(("undo:")), "z")
+        add(L("Yinele", "Redo"), Selector(("redo:")), "Z")
         sub.addItem(.separator())
-        add("Kes", #selector(NSText.cut(_:)), "x")
-        add("Kopyala", #selector(NSText.copy(_:)), "c")
-        add("Yapıştır", #selector(NSText.paste(_:)), "v")
-        add("Tümünü Seç", #selector(NSText.selectAll(_:)), "a")
+        add(L("Kes", "Cut"), #selector(NSText.cut(_:)), "x")
+        add(L("Kopyala", "Copy"), #selector(NSText.copy(_:)), "c")
+        add(L("Yapıştır", "Paste"), #selector(NSText.paste(_:)), "v")
+        add(L("Tümünü Seç", "Select All"), #selector(NSText.selectAll(_:)), "a")
         edit.submenu = sub
         main.addItem(edit)
         NSApp.mainMenu = main
+        mainMenu = main
+    }
+
+    /// Durum menüsü her açılışta yeniden kurulur; ana menü burada yenilenir.
+    @objc private func languageChanged() {
+        if mainMenu != nil { installMainMenu() }
     }
 
     // MARK: - Editor

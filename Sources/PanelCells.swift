@@ -72,7 +72,6 @@ final class RowView: NSTableCellView {
             label.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         }
         icon.imageScaling = .scaleProportionallyUpOrDown
-        pin.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: "Sabitlendi")
         pin.contentTintColor = .systemOrange
         pin.imageScaling = .scaleProportionallyUpOrDown
 
@@ -111,6 +110,7 @@ final class RowView: NSTableCellView {
         icon.contentTintColor = Design.muted
         subtitle.stringValue = ""
         meta.text = ""
+        pin.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: L("Sabitlendi", "Pinned"))
         pin.isHidden = true
         toolTip = nil
         hovered = false

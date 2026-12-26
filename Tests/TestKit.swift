@@ -24,6 +24,7 @@ func test(_ name: String, _ body: () throws -> Void) {
     let title = "\(Kit.group): \(name)"
     guard Kit.filter.isEmpty || title.localizedCaseInsensitiveContains(Kit.filter) else { return }
     Kit.messages = []
+    Localization.use(.turkish)
     autoreleasepool {
         do {
             try body()

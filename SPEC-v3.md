@@ -49,3 +49,11 @@ SPEC.md ve SPEC-v2.md geçerlidir; aşağıdakiler onların üzerine yazar. Uygu
 - `./test.sh`: bütün testler; `./test.sh Depo` gibi bir metinle süzülür. Geçici klasör, özel ayar alanı ve özel pano kullanır. `CLIPANDA_TEST_SHOTS=<klasör>` panel görüntülerini yazar.
 - `./build.sh --install`: derler ve `Tools/install.sh` ile kurar: yeni sürümü /Applications içinde geçici adla kopyalayıp imzasını doğrular, eskisini `build/Clipanda-eski-….zip` olarak saklar, Clipanda'yı kibarca kapatır, yer değiştirir, açar. `com.local.pano` kimlikli bir `Pano.app` varsa o da `build/Pano-eski-….zip` olarak saklanır, kapatılır ve yeni uygulama yerine konduktan sonra kaldırılır; başka kimlikli bir `Pano.app`'e dokunulmaz. Bir adım başarısızsa kurulu uygulama kullanılabilir kalır.
 - Yalıtılmış çalıştırma için: `CLIPANDA_DATA_DIR`, `CLIPANDA_DEFAULTS_SUITE`, `CLIPANDA_PASTEBOARD`.
+
+## Dil (3.1.0)
+- Arayüz Türkçe ve İngilizcedir. Seçim Ayarlar › Genel › "Dil / Language": "Sistem" (varsayılan), "Türkçe", "English". Dil adları her zaman kendi dilinde yazılır. Ayar `language` anahtarındadır (`Prefs`).
+- "Sistem": macOS'un ilk tercih edilen dili Türkçe ise Türkçe, değilse İngilizce. Genel tercih okunur, uygulamanın kendi `AppleLanguages` yazımı değil.
+- Açık seçimde uygulamanın ayar alanına `AppleLanguages` da yazılır, "Sistem"de kaldırılır; standart AppKit menüleri sonraki açılışta aynı dile geçer. `CFBundleLocalizations`: `en`, `tr`; geliştirme dili `en`.
+- Değişiklik yeniden başlatmadan uygulanır: menüler, panel, Ayarlar ve uyarılar. Açık düzenleyicinin yalnız etiketleri değişir; metne ve kaydedilmemiş değişikliğe dokunulmaz.
+- Metinler çağrıldıkları yerde iki dilde verilir: `L("Ayarlar", "Settings")` (`Sources/Language.swift`). Bir test, `Sources/` içinde bu işlevin dışında kalan Türkçe yazıyı yakalar.
+- Veritabanındaki yazılar yeniden yazılmaz; yalnız boşluktan oluşan metnin `(boşluk)` başlığı gösterilirken çevrilir. `NSLog` satırları ve yorumlar Türkçedir.

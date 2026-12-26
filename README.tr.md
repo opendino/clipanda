@@ -6,6 +6,8 @@
 
 Clipanda (eski adıyla Pano), macOS için hafif bir pano geçmişi uygulamasıdır. Menü çubuğunda çalışır, kopyaladığınız metin, görsel, bağlantı ve dosyaları hatırlar, istediğinizi klavyeyle yeniden yapıştırır.
 
+> Arayüz Türkçe ve İngilizcedir. macOS dilinizi izler: ilk diliniz Türkçe ise Türkçe, değilse İngilizce açılır. Değiştirmek için **Ayarlar › Genel** bölümündeki **Dil / Language** satırını kullanın.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
   <img src="docs/panel-light.png" width="828" alt="Clipanda paneli: solda pano geçmişi, sağda önizleme">
@@ -21,6 +23,7 @@ Clipanda (eski adıyla Pano), macOS için hafif bir pano geçmişi uygulamasıd�
 - **Düzenleme ve geri alma:** kayıtlı metni düzenleyebilir, panel açıkken silmeyi ⌘Z ile geri alabilirsiniz.
 - **Özel kısayollar:** genel kısayolu ve panel kısayollarının çoğunu Ayarlar'dan değiştirebilirsiniz.
 - **Geçmiş boyutu:** 100, 250, 500 (varsayılan), 1000 ya da 2000 öğe.
+- **İki dil:** Türkçe ve İngilizce, yeniden başlatmadan değiştirilir.
 
 ## Gereksinimler
 

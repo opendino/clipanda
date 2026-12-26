@@ -135,14 +135,14 @@ enum ShortcutAction: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .globalShow: return "Geçmişi göster"
-        case .plainPaste: return "Düz metin yapıştır"
-        case .copyOnly: return "Sadece kopyala"
-        case .pin: return "Sabitle"
-        case .edit: return "Düzenle"
-        case .delete: return "Sil"
-        case .openLink: return "Tarayıcıda aç"
-        case .switchTab: return "Sekme değiştir"
+        case .globalShow: return L("Geçmişi göster", "Show history")
+        case .plainPaste: return L("Düz metin yapıştır", "Paste as plain text")
+        case .copyOnly: return L("Sadece kopyala", "Copy only")
+        case .pin: return L("Sabitle", "Pin")
+        case .edit: return L("Düzenle", "Edit")
+        case .delete: return L("Sil", "Delete")
+        case .openLink: return L("Tarayıcıda aç", "Open in browser")
+        case .switchTab: return L("Sekme değiştir", "Switch tabs")
         }
     }
 
@@ -161,6 +161,9 @@ enum ShortcutAction: String, CaseIterable {
     }
 }
 
+/// Her çağrıda geçerli dilde üretilen ileti: dil değişince ekranda duran neden de değişir.
+typealias Reason = () -> String
+
 /// Tüm kısayolların tek kaynağı. Değişiklikler `didChange` ile duyurulur.
 @MainActor
 final class Shortcuts {
@@ -169,7 +172,8 @@ final class Shortcuts {
 
     private let defaults: UserDefaults
     private(set) var combos: [ShortcutAction: KeyCombo] = [:]
-    private(set) var globalRegistrationError: String?
+    private var globalError: () -> String? = { nil }
+    var globalRegistrationError: String? { globalError() }
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -184,22 +188,31 @@ final class Shortcuts {
 
     func matches(_ event: NSEvent, _ action: ShortcutAction) -> Bool { combo(action).matches(event) }
 
-    /// Kombinasyon bu eyleme verilemiyorsa Türkçe neden, veriliyorsa nil. Boş kombinasyon (kapalı) serbest.
+    /// Kombinasyon bu eyleme verilemiyorsa nedeni, veriliyorsa nil. Boş kombinasyon (kapalı) serbest.
     func validate(_ combo: KeyCombo, for action: ShortcutAction) -> String? {
+        refusal(combo, for: action)?()
+    }
+
+    func refusal(_ combo: KeyCombo, for action: ShortcutAction) -> Reason? {
         guard !combo.isEmpty else { return nil }
         if action.isGlobal {
-            if !combo.hasRequiredModifier { return "Global kısayol en az ⌘, ⌃ veya ⌥ içermeli." }
+            if !combo.hasRequiredModifier {
+                return { L("Global kısayol en az ⌘, ⌃ veya ⌥ içermeli.", "A global shortcut must include ⌘, ⌃ or ⌥.") }
+            }
             // ⌘C, ⌘V gibi temel komutları sistem genelinde yutmasın.
             if combo.flags == .command, isEditingCommand(combo.keyCode, also: "c") {
-                return "\(combo.display) sistem için ayrılmış; başka bir kombinasyon seçin."
+                return { L("\(combo.display) sistem için ayrılmış; başka bir kombinasyon seçin.",
+                           "\(combo.display) is reserved by the system. Choose another combination.") }
             }
         } else if let reserved = reservedReason(combo) {
             return reserved
         } else if !combo.hasRequiredModifier, !isNonTyping(combo) {
-            return "Kısayol ⌘, ⌃ veya ⌥ içermeli (ya da ⇥, F tuşları, ⇧↩, ⌦ olmalı)."
+            return { L("Kısayol ⌘, ⌃ veya ⌥ içermeli (ya da ⇥, F tuşları, ⇧↩, ⌦ olmalı).",
+                       "A shortcut must include ⌘, ⌃ or ⌥, or be ⇥, an F key, ⇧↩ or ⌦.") }
         }
         if let other = ShortcutAction.allCases.first(where: { $0 != action && combos[$0] == combo }) {
-            return "Bu kısayol \"\(other.label)\" için zaten kullanılıyor."
+            return { L("Bu kısayol \"\(other.label)\" için zaten kullanılıyor.",
+                       "This shortcut is already used by “\(other.label)”.") }
         }
         return nil
     }
@@ -223,15 +236,15 @@ final class Shortcuts {
         store(combo, for: action)
     }
 
-    func setGlobalError(_ message: String?) {
-        guard globalRegistrationError != message else { return }
-        globalRegistrationError = message
+    func setGlobalError(_ message: @autoclosure @escaping () -> String?) {
+        guard globalError() != message() else { return }
+        globalError = message
         notify()
     }
 
     // MARK: - Rules
 
-    private func reservedReason(_ combo: KeyCombo) -> String? {
+    private func reservedReason(_ combo: KeyCombo) -> Reason? {
         let code = Int(combo.keyCode)
         let flags = combo.flags
         let navigation = [kVK_Escape, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow,
@@ -242,7 +255,8 @@ final class Shortcuts {
         let tabSelect = (digit ?? 9) <= 3 && flags == .control
         let system = flags == .command && isEditingCommand(combo.keyCode, also: nil)
         guard navigation.contains(code) || plainReturn || quickPaste || tabSelect || system else { return nil }
-        return "\(combo.display) \(Branding.name) için ayrılmış; başka bir kombinasyon seçin."
+        return { L("\(combo.display) \(Branding.name) için ayrılmış; başka bir kombinasyon seçin.",
+                   "\(combo.display) is reserved by \(Branding.name). Choose another combination.") }
     }
 
     /// ⌘ ile birlikte: V, X, A, Z, virgül, Q, W (mevcut klavye düzenine göre).

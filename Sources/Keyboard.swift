@@ -53,7 +53,9 @@ protocol HotKeyRegistration: AnyObject {
 /// yoksa (açılışta) kayıtlı seçim korunur ve sonra yeniden denenir.
 @MainActor
 final class GlobalShortcut {
-    static let failureMessage = "Bu kısayol başka bir uygulama tarafından kullanılıyor"
+    static var failureMessage: String {
+        L("Bu kısayol başka bir uygulama tarafından kullanılıyor", "Another app is already using this shortcut")
+    }
     private let shortcuts: Shortcuts
     private let register: (KeyCombo) -> HotKeyRegistration?
     private var hotKey: HotKeyRegistration?

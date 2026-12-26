@@ -191,27 +191,30 @@ struct Migration {
         }
         let source = legacy.directory.appendingPathComponent("history.sqlite")
         guard sqlite3_open_v2(source.path, &old, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
-            throw MigrationError("Eski veritabanı açılamadı: \(Migration.message(old))")
+            throw MigrationError(L("Eski veritabanı açılamadı: \(Migration.message(old))",
+                                   "Couldn’t open the old database: \(Migration.message(old))"))
         }
         sqlite3_busy_timeout(old, 2000)
         guard FileManager.default.createFile(atPath: url.path, contents: nil,
                                              attributes: [.posixPermissions: 0o600]),
               sqlite3_open_v2(url.path, &copy, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
               let job = sqlite3_backup_init(copy, "main", old, "main") else {
-            throw MigrationError("Veritabanı kopyalanamadı: \(Migration.message(copy))")
+            throw Migration.copyFailure(copy)
         }
         let step = sqlite3_backup_step(job, -1)
         guard sqlite3_backup_finish(job) == SQLITE_OK, step == SQLITE_DONE else {
-            throw MigrationError("Veritabanı kopyalanamadı: \(Migration.message(copy))")
+            throw Migration.copyFailure(copy)
         }
         try didCopyDatabase(url)
 
         guard Migration.value(copy, "PRAGMA quick_check") == "ok" else {
-            throw MigrationError("Kopyalanan veritabanı sağlamlık denetiminden geçemedi.")
+            throw MigrationError(L("Kopyalanan veritabanı sağlamlık denetiminden geçemedi.",
+                                   "The copied database failed its integrity check."))
         }
         let count = "SELECT COUNT(*) FROM items"
         guard let expected = Migration.value(old, count), Migration.value(copy, count) == expected else {
-            throw MigrationError("Kopyalanan kayıt sayısı eskisiyle aynı değil.")
+            throw MigrationError(L("Kopyalanan kayıt sayısı eskisiyle aynı değil.",
+                                   "The number of copied items doesn’t match the old history."))
         }
     }
 
@@ -231,7 +234,8 @@ struct Migration {
             try copyFile(from, to)
             let copied = try? fm.attributesOfItem(atPath: to.path)
             guard let size = copied?[.size] as? Int, size == original[.size] as? Int else {
-                throw MigrationError("\(name) dosyası eksik kopyalandı.")
+                throw MigrationError(L("\(name) dosyası eksik kopyalandı.",
+                                       "The file \(name) was only partly copied."))
             }
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: to.path)
         }
@@ -254,8 +258,12 @@ struct Migration {
         }
     }
 
+    private static func copyFailure(_ db: OpaquePointer?) -> MigrationError {
+        MigrationError(L("Veritabanı kopyalanamadı: \(message(db))", "Couldn’t copy the database: \(message(db))"))
+    }
+
     private static func message(_ db: OpaquePointer?) -> String {
-        db.map { String(cString: sqlite3_errmsg($0)) } ?? "bilinmeyen hata"
+        db.map { String(cString: sqlite3_errmsg($0)) } ?? L("bilinmeyen hata", "unknown error")
     }
 
     /// Tek satır, tek sütun döndüren sorgu; hata olursa nil.
@@ -327,7 +335,7 @@ struct Startup {
                     problem = .migrationFailed(error.localizedDescription)
                 }
             } else {
-                problem = .migrationFailed("Pano kapanmadı. Pano'dan çıkın.")
+                problem = .migrationFailed(L("Pano kapanmadı. Pano'dan çıkın.", "Pano didn’t quit. Quit Pano."))
             }
             switch ask(problem) {
             case .retry: continue
@@ -364,18 +372,23 @@ struct Startup {
         }
         switch problem {
         case .oldAppOpen:
-            alert.messageText = "Pano hâlâ açık"
-            alert.informativeText = "\(Branding.name) ile Pano aynı anda kayıt yapmamalı. "
-                + "Pano'dan çıkın, sonra yeniden deneyin."
-            button("Yeniden Dene", .retry)
-            button("Çık", .quit)
+            alert.messageText = L("Pano hâlâ açık", "Pano is still open")
+            alert.informativeText = L("\(Branding.name) ile Pano aynı anda kayıt yapmamalı. "
+                                        + "Pano'dan çıkın, sonra yeniden deneyin.",
+                                      "\(Branding.name) and Pano shouldn’t record at the same time. "
+                                        + "Quit Pano, then try again.")
+            button(L("Yeniden Dene", "Try Again"), .retry)
+            button(L("Çık", "Quit"), .quit)
         case .migrationFailed(let reason):
-            alert.messageText = "Pano geçmişiniz taşınamadı"
-            alert.informativeText = "\(reason)\n\nEski verileriniz olduğu gibi duruyor:\n\(old?.path ?? "")\n\n"
-                + "Boş geçmişle başlarsanız eski geçmiş taşınmaz ve siz silene kadar bu klasörde kalır."
-            button("Yeniden Dene", .retry)
-            button("Boş Geçmişle Başla", .startEmpty)
-            button("Çık", .quit)
+            alert.messageText = L("Pano geçmişiniz taşınamadı", "Couldn’t move your Pano history")
+            alert.informativeText = L("\(reason)\n\nEski verileriniz olduğu gibi duruyor:\n\(old?.path ?? "")\n\n"
+                                        + "Boş geçmişle başlarsanız eski geçmiş taşınmaz ve siz silene kadar bu klasörde kalır.",
+                                      "\(reason)\n\nYour old data is untouched:\n\(old?.path ?? "")\n\n"
+                                        + "If you start with an empty history, the old history isn’t moved and stays "
+                                        + "in this folder until you delete it.")
+            button(L("Yeniden Dene", "Try Again"), .retry)
+            button(L("Boş Geçmişle Başla", "Start with Empty History"), .startEmpty)
+            button(L("Çık", "Quit"), .quit)
         }
         return (alert, choices)
     }

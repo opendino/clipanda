@@ -40,13 +40,13 @@ extension HistoryPanel: NSTableViewDataSource, NSTableViewDelegate {
                 cell.icon.image = NSImage(systemSymbolName: item.kind == .files ? "doc" : "text.alignleft",
                                           accessibilityDescription: nil)
             }
-            cell.title.stringValue = item.preview
+            cell.title.stringValue = item.title
             cell.subtitle.stringValue = origin
-            cell.toolTip = item.preview
+            cell.toolTip = item.title
         }
         cell.setAccessibilityLabel([cell.title.stringValue, cell.subtitle.stringValue,
-                                    item.pinned ? "sabitlenmiş" : nil,
-                                    index < 9 ? "Komut \(index + 1)" : nil]
+                                    item.pinned ? L("sabitlenmiş", "pinned") : nil,
+                                    index < 9 ? L("Komut \(index + 1)", "Command \(index + 1)") : nil]
             .compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -81,8 +81,8 @@ extension HistoryPanel: NSCollectionViewDataSource, NSCollectionViewDelegate, NS
         let id = row.id
         cell.configure(id: id, caption: row.preview, pinned: row.pinned,
                        keyHint: indexPath.item < 9 ? "⌘\(indexPath.item + 1)" : "")
-        cell.tile.setAccessibilityLabel(["Görsel \(row.preview)", row.app, relativeTime(row),
-                                         row.pinned ? "sabitlenmiş" : nil]
+        cell.tile.setAccessibilityLabel([L("Görsel \(row.preview)", "Image \(row.preview)"), row.app,
+                                         relativeTime(row), row.pinned ? L("sabitlenmiş", "pinned") : nil]
             .compactMap { $0 }.joined(separator: ", "))
         if let cached = thumbs.object(forKey: NSNumber(value: id)) {
             cell.tile.image = cached
@@ -137,14 +137,17 @@ extension HistoryPanel {
             }
             menu.addItem(item)
         }
-        add("Yapıştır", #selector(menuPaste))
-        if row.hasRTF || row.hasHTML { add("Düz Metin Yapıştır", #selector(menuPastePlain), .plainPaste) }
-        add("Panoya Kopyala", #selector(menuCopy), .copyOnly)
-        if row.kind == .link { add("Tarayıcıda Aç", #selector(menuOpenLink), .openLink) }
+        add(L("Yapıştır", "Paste"), #selector(menuPaste))
+        if row.hasRTF || row.hasHTML {
+            add(L("Düz Metin Yapıştır", "Paste as Plain Text"), #selector(menuPastePlain), .plainPaste)
+        }
+        add(L("Panoya Kopyala", "Copy to Clipboard"), #selector(menuCopy), .copyOnly)
+        if row.kind == .link { add(L("Tarayıcıda Aç", "Open in Browser"), #selector(menuOpenLink), .openLink) }
         menu.addItem(.separator())
-        add(row.pinned ? "Sabitlemeyi Kaldır" : "Sabitle", #selector(menuPin), .pin)
-        if row.kind == .text { add("Düzenle…", #selector(menuEdit), .edit) }
-        add(pendingDeleteID == row.id ? "Silmeyi Onayla" : "Sil", #selector(menuDelete), .delete)
+        add(row.pinned ? L("Sabitlemeyi Kaldır", "Unpin") : L("Sabitle", "Pin"), #selector(menuPin), .pin)
+        if row.kind == .text { add(L("Düzenle…", "Edit…"), #selector(menuEdit), .edit) }
+        add(pendingDeleteID == row.id ? L("Silmeyi Onayla", "Confirm Delete") : L("Sil", "Delete"),
+            #selector(menuDelete), .delete)
         return menu
     }
 

@@ -76,13 +76,13 @@ func installTests() {
         expectEqual(environment?["MallocLargeCache"], "0", "LSEnvironment")
     }
 
-    test("paket kimliği, adı ve sürümü Clipanda 3.0.0") {
+    test("paket kimliği, adı ve sürümü Clipanda 3.1.0") {
         let url = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CLIPANDA_ROOT"]! + "/Resources/Info.plist")
         let plist = try require(try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
             as? [String: Any], "plist")
         for (key, value) in [("CFBundleIdentifier", "io.github.opendino.clipanda"), ("CFBundleName", "Clipanda"),
-                             ("CFBundleExecutable", "Clipanda"), ("CFBundleShortVersionString", "3.0.0"),
-                             ("CFBundleVersion", "3.0.0")] {
+                             ("CFBundleExecutable", "Clipanda"), ("CFBundleShortVersionString", "3.1.0"),
+                             ("CFBundleVersion", "3.1.0")] {
             expectEqual(plist[key] as? String, value, key)
         }
         expectEqual(Branding.name, "Clipanda", "ürün adı")

@@ -37,7 +37,13 @@ final class Paster {
     /// Panoya yazılamadığında: bip ve kısa uyarı.
     var onFailure: () -> Void = {
         NSSound.beep()
-        Alerts.show("Yapıştırılamadı", "Öğenin içeriği okunamadı. Pano değiştirilmedi ya da boş bırakıldı.")
+        Paster.showFailureAlert()
+    }
+
+    static func showFailureAlert() {
+        Alerts.show(L("Yapıştırılamadı", "Couldn’t paste"),
+                    L("Öğenin içeriği okunamadı. Pano değiştirilmedi ya da boş bırakıldı.",
+                      "The item’s contents couldn’t be read. The clipboard was left unchanged or empty."))
     }
 
     private var prompted = false

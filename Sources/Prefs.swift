@@ -64,6 +64,20 @@ final class Prefs {
         set { defaults.set(newValue, forKey: "historySize") }
     }
 
+    /// Arayüz dili. Açık bir seçimde `AppleLanguages` da yazılır; standart AppKit menüleri
+    /// sonraki açılışta aynı dile geçer.
+    var language: LanguageChoice {
+        get { defaults.string(forKey: "language").flatMap(LanguageChoice.init(rawValue:)) ?? .system }
+        set {
+            defaults.set(newValue.rawValue, forKey: "language")
+            if newValue == .system {
+                defaults.removeObject(forKey: "AppleLanguages")
+            } else {
+                defaults.set([newValue.rawValue], forKey: "AppleLanguages")
+            }
+        }
+    }
+
     var paused: Bool {
         get { defaults.bool(forKey: "paused") }
         set { defaults.set(newValue, forKey: "paused") }
