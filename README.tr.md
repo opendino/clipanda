@@ -9,8 +9,8 @@ Clipanda (eski adıyla Pano), macOS için hafif bir pano geçmişi uygulamasıd�
 > Arayüz Türkçe ve İngilizcedir. macOS dilinizi izler: ilk diliniz Türkçe ise Türkçe, değilse İngilizce açılır. Değiştirmek için **Ayarlar › Genel** bölümündeki **Dil / Language** satırını kullanın.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
-  <img src="docs/panel-light.png" width="828" alt="Clipanda paneli: solda pano geçmişi, sağda önizleme">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark-tr.png">
+  <img src="docs/panel-light-tr.png" width="828" alt="Clipanda paneli: solda pano geçmişi, sağda önizleme">
 </picture>
 
 ## Özellikler
@@ -19,7 +19,8 @@ Clipanda (eski adıyla Pano), macOS için hafif bir pano geçmişi uygulamasıd�
 - **Doğrudan yapıştırma:** seçtiğiniz öğe, kullandığınız uygulamaya yapıştırılır. İsterseniz düz metin olarak da yapıştırabilirsiniz.
 - **Biçim korunur:** HTML ve RTF biçimleri saklanır, kopyalandığı gibi yapıştırılır.
 - **Görseller:** kopyalanan görseller ve ekran görüntüleri önizlemeli bir ızgarada görünür.
-- **Sabitleme:** sabitlenen öğeler en üstte kalır, geçmiş sınırı dolunca ya da geçmiş temizlenince silinmez.
+- **Sabitleme:** sabitlenen öğeler en üstte kalır, geçmiş sınırı dolunca silinmez.
+- **Temizleme:** paneldeki çöp kutusu düğmesini, menü çubuğundaki **Geçmişi Temizle…** öğesini ya da Ayarlar'ı kullanın. Temizleme geri alınamadığı için Clipanda her zaman önce sorar. Sabitlenmiş öğeniz varsa onları da silip silmeyeceğini sorar; **Ayarlar › Genel** bölümündeki **Temizlerken sabitlenenler** seçeneği **Her seferinde sor** (varsayılan), **Koru** ya da **Sil** yapılabilir.
 - **Düzenleme ve geri alma:** kayıtlı metni düzenleyebilir, panel açıkken silmeyi ⌘Z ile geri alabilirsiniz.
 - **Özel kısayollar:** genel kısayolu ve panel kısayollarının çoğunu Ayarlar'dan değiştirebilirsiniz.
 - **Geçmiş boyutu:** 100, 250, 500 (varsayılan), 1000 ya da 2000 öğe.
@@ -100,6 +101,12 @@ Clipanda, Swift ve AppKit ile yazıldı. Üçüncü taraf bağımlılığı ya d
 ```
 
 Testler geçici bir klasör, ayrı ayarlar ve özel bir pano kullanır, kendi geçmişinize dokunmaz. Bir bölümünü çalıştırmak için test adının bir parçasını ekleyin, örneğin `./test.sh Depo`. Testler çalışırken ekran kilitli olmasın: macOS kilitli ekranda pencere animasyonlarını tamamlamaz ve üç panel testi başarısız olur.
+
+Yukarıdaki görseller, uydurma örnek içerikle gerçek panel kodundan iki dilde ve iki görünümde çizilir. Yeniden üretmek için:
+
+```bash
+./Tools/readme-images.sh
+```
 
 Tasarım notları: [SPEC.md](SPEC.md), [SPEC-v2.md](SPEC-v2.md) ve [SPEC-v3.md](SPEC-v3.md). Sonraki dosya öncekinin üzerine yazar.
 

@@ -2,8 +2,8 @@ import AppKit
 import Carbon
 
 @MainActor
-func saveShot(_ view: NSView, _ name: String) {
-    guard let folder = ProcessInfo.processInfo.environment["CLIPANDA_TEST_SHOTS"] else { return }
+func saveShot(_ view: NSView, _ name: String, into target: String? = nil) {
+    guard let folder = target ?? ProcessInfo.processInfo.environment["CLIPANDA_TEST_SHOTS"] else { return }
     autoreleasepool {
         view.layoutSubtreeIfNeeded()
         let url = URL(fileURLWithPath: folder, isDirectory: true)
@@ -18,6 +18,99 @@ func saveShot(_ view: NSView, _ name: String) {
             try data.write(to: url.appendingPathComponent(name + ".png"))
         } catch { expect(false, "\(name) kaydedilemedi. \(error)") }
     }
+}
+
+/// Ekran görüntülerindeki uydurma içerik; her dilde o dilde yazılmış gibi.
+struct Samples {
+    let meeting, address, reply, color, command, catalog, question, shared, long: String
+    let notes, preview: String
+    let search, noMatch: String
+    let support: String
+    let museum: String
+
+    static func of(_ language: Language) -> Samples { language == .turkish ? turkish : english }
+
+    static let turkish = Samples(
+        meeting: """
+        Tasarım toplantısı
+
+        Perşembe, 10.30
+        Karaköy · Toplantı odası 2
+
+        Gündem
+        1. Yeni simge seçenekleri
+        2. Klavye ile gezinme
+        3. Koyu tema ve renkler
+
+        Notlar
+        Son değişiklikleri sunumdan önce ekip klasörüne ekleyelim.
+        """,
+        address: "Kargo adresi · Meclis Sokak 14, Kadıköy",
+        reply: "Merhaba, geri bildiriminiz için teşekkürler.",
+        color: "Renk kodu  #5045CE",
+        command: "swiftc -swift-version 5 -target arm64-apple-macos13",
+        catalog: "Sergi kataloğu · Sayfa 18",
+        question: "Toplantı notlarını paylaşabilir misiniz?",
+        shared: "Güncel dosyalar paylaşılan klasörde.",
+        long: "Uzun metin ",
+        notes: "Notlar", preview: "Önizleme",
+        search: "toplantı", noMatch: "boğaziçi",
+        support: "support.apple.com/tr-tr/mac", museum: "www.istanbulmodern.org/")
+
+    static let english = Samples(
+        meeting: """
+        Design review
+
+        Thursday, 10:30
+        Studio · Meeting room 2
+
+        Agenda
+        1. New icon options
+        2. Keyboard navigation
+        3. Dark mode and colors
+
+        Notes
+        Add the latest changes to the team folder before the presentation.
+        """,
+        address: "Ship to · 14 Alder Lane, Fairview",
+        reply: "Hi, thanks for your feedback!",
+        color: "Accent color  #5045CE",
+        command: "swiftc -swift-version 5 -target arm64-apple-macos13",
+        catalog: "Exhibition catalog · Page 18",
+        question: "Could you share the meeting notes?",
+        shared: "The latest files are in the shared folder.",
+        long: "Long text ",
+        notes: "Notes", preview: "Preview",
+        search: "meeting", noMatch: "lighthouse",
+        support: "support.apple.com/en-us/mac", museum: "www.moma.org/")
+}
+
+/// Metin, link ve görsel sekmeleri dolu bir geçmiş; en yeni öğe biçimli toplantı notudur.
+@MainActor
+@discardableResult
+private func populate(_ w: World, _ s: Samples) -> Int64 {
+    let notes = (s.notes, "com.apple.Notes")
+    w.text(s.address, age: 86000, pinned: true, source: notes)
+    w.text(s.reply, age: 180000, pinned: true, source: ("Mail", "com.apple.mail"))
+    let id = w.text(s.meeting, age: 5, rtf: bytes("{\\rtf1 Test}"), source: notes)
+    let examples = [
+        (s.color, "Safari", "com.apple.Safari"),
+        (s.command, "Terminal", "com.apple.Terminal"),
+        (s.catalog, s.preview, "com.apple.Preview"),
+        (s.question, "Mail", "com.apple.mail"),
+        (s.shared, "TextEdit", "com.apple.TextEdit"),
+        (s.long + String(repeating: s.meeting, count: 15), "TextEdit", "com.apple.TextEdit")
+    ]
+    for (i, example) in examples.enumerated() {
+        w.text(example.0, age: Double(180 + i * 380), source: (example.1, example.2))
+    }
+    for (i, url) in ["developer.apple.com/documentation/appkit", "swift.org/documentation/",
+                     "www.figma.com/community", "github.com/apple/swift", s.museum,
+                     "www.openstreetmap.org/", s.support].enumerated() {
+        w.link("https://" + url, age: Double(120 * (i + 1)), pinned: i == 2)
+    }
+    for i in 0..<16 { autoreleasepool { addLandscape(w, index: i, app: s.preview) } }
+    return id
 }
 
 @MainActor
@@ -79,15 +172,36 @@ func designTests() {
         }
     }
 
+    // README'deki dört panel görüntüsü: `Tools/readme-images.sh`.
+    if let folder = environment["CLIPANDA_README_SHOTS"] {
+        test("README görselleri") {
+            for language in [LanguageChoice.english, .turkish] {
+                for dark in [false, true] {
+                    let rig = PanelRig(), p = rig.panel
+                    Localization.choose(language, prefs: rig.world.prefs)
+                    p.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                    let id = populate(rig.world, Samples.of(Localization.current))
+                    rig.open()
+                    expect(p.tab == 0 && rig.selectedID == id && p.selectedRow?.hasRTF == true, "biçimli öğe seçili")
+                    saveShot(p.effect, "panel-\(dark ? "dark" : "light")-\(language.rawValue)", into: folder)
+                    p.closeImmediately()
+                }
+            }
+        }
+    }
+
     guard let folder = environment["CLIPANDA_TEST_SHOTS"] else { return }
     test("uygulama simgesinin dört boyutu ve menü çubuğu şablonu") {
         try saveIconSheet(root: environment["CLIPANDA_ROOT"]!, folder: folder)
     }
-    for dark in [false, true] {
-        let mode = dark ? "koyu" : "acik"
+    for (language, dark) in [(LanguageChoice.turkish, false), (.turkish, true), (.english, false), (.english, true)] {
+        // Türkçe görüntüler eski adlarıyla, İngilizceler "-en" ekiyle yazılır.
+        let mode = (dark ? "koyu" : "acik") + (language == .english ? "-en" : "")
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         test("geçmiş ve pencereler (\(mode))") {
             let rig = PanelRig(), p = rig.panel, w = rig.world
+            Localization.choose(language, prefs: w.prefs)
+            let s = Samples.of(Localization.current)
             p.window.appearance = appearance
             rig.open()
             rig.shot("bos-\(mode)")
@@ -96,41 +210,7 @@ func designTests() {
             p.empty.reset.performClick(nil)
             expect(!p.pinnedOnly, "süzgeci kaldır")
             p.closeImmediately()
-            let sample = """
-            Tasarım toplantısı
-
-            Perşembe, 10.30
-            Karaköy · Toplantı odası 2
-
-            Gündem
-            1. Yeni simge seçenekleri
-            2. Klavye ile gezinme
-            3. Koyu tema ve renkler
-
-            Notlar
-            Son değişiklikleri sunumdan önce ekip klasörüne ekleyelim.
-            """
-            w.text("Kargo adresi · Meclis Sokak 14, Kadıköy", age: 86000, pinned: true)
-            w.text("Merhaba, geri bildiriminiz için teşekkürler.", age: 180000, pinned: true,
-                   source: ("Mail", "com.apple.mail"))
-            let id = w.text(sample, age: 5, rtf: bytes("{\\rtf1 Test}"))
-            let examples = [
-                ("Renk kodu  #5045CE", "Safari", "com.apple.Safari"),
-                ("swiftc -swift-version 5 -target arm64-apple-macos13", "Terminal", "com.apple.Terminal"),
-                ("Sergi kataloğu · Sayfa 18", "Önizleme", "com.apple.Preview"),
-                ("Toplantı notlarını paylaşabilir misiniz?", "Mail", "com.apple.mail"),
-                ("Güncel dosyalar paylaşılan klasörde.", "TextEdit", "com.apple.TextEdit"),
-                ("Uzun metin " + String(repeating: sample, count: 15), "TextEdit", "com.apple.TextEdit")
-            ]
-            for (i, example) in examples.enumerated() {
-                w.text(example.0, age: Double(180 + i * 380), source: (example.1, example.2))
-            }
-            for (i, url) in ["developer.apple.com/documentation/appkit", "swift.org/documentation/",
-                             "www.figma.com/community", "github.com/apple/swift", "www.istanbulmodern.org/",
-                             "www.openstreetmap.org/", "support.apple.com/tr-tr/mac"].enumerated() {
-                w.link("https://" + url, age: Double(120 * (i + 1)), pinned: i == 2)
-            }
-            for i in 0..<16 { autoreleasepool { addLandscape(w, index: i) } }
+            let id = populate(w, s)
             rig.open()
             rig.shot("metin-\(mode)")
             // Genel metin işareti, kaynak uygulamasının yerini sessizce almasın.
@@ -171,9 +251,9 @@ func designTests() {
             p.selectTab(2)
             rig.shot("link-\(mode)")
             p.selectTab(0)
-            rig.search("toplantı")
+            rig.search(s.search)
             rig.shot("arama-\(mode)")
-            rig.search("boğaziçi")
+            rig.search(s.noMatch)
             rig.shot("sonucsuz-\(mode)")
             p.empty.reset.performClick(nil)
             expect(p.appliedQuery.isEmpty, "aramayı temizle")
@@ -201,7 +281,7 @@ func designTests() {
                 saveShot(frame, "ayarlar-\(tab.rawValue)-\(mode)")
                 if tab == .shortcuts {
                     let size = window.frame.size
-                    w.shortcuts.setGlobalError("Bu kısayol başka bir uygulama tarafından kullanılıyor.")
+                    w.shortcuts.setGlobalError(GlobalShortcut.failureMessage)
                     window.setFrame(NSRect(origin: window.frame.origin, size: window.minSize), display: false)
                     pump()
                     let tabs = try require(window.contentView as? NSTabView, "sekmeler")
@@ -215,7 +295,7 @@ func designTests() {
                 }
                 if tab == .about { window.close() }
             }
-            let editor = Editor(store: w.store, id: id, text: sample)
+            let editor = Editor(store: w.store, id: id, text: s.meeting)
             editor.window.appearance = appearance
             pump()
             saveShot(try require(editor.window.contentView?.superview, "düzenleme penceresi"), "duzenleyici-\(mode)")
@@ -226,7 +306,7 @@ func designTests() {
 
 /// Farklı oranlarda, dış kaynak gerektirmeyen deneme görselleri.
 @MainActor
-private func addLandscape(_ world: World, index: Int) {
+private func addLandscape(_ world: World, index: Int, app: String) {
     let (width, height) = [(720, 480), (480, 660), (512, 512), (800, 340)][index % 4]
     let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -248,7 +328,7 @@ private func addLandscape(_ world: World, index: Int) {
     }
     let png = NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
     let id = world.store.add(kind: .image, text: nil, preview: "\(width)×\(height)", fold: "gorsel",
-        hash: Store.hash(png), app: "Önizleme", appID: "com.apple.Preview", png: png,
+        hash: Store.hash(png), app: app, appID: "com.apple.Preview", png: png,
         at: Date().addingTimeInterval(-Double(100 + 60 * index)))
     if index == 4, let id { world.store.setPinned(id, true) }
 }

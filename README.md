@@ -9,8 +9,8 @@ Clipanda (formerly Pano) is a lightweight clipboard history app for macOS. It li
 > The interface is available in English and Turkish. It follows your macOS language (Turkish if that is your first language, English otherwise). To switch, open **Settings › General** and use **Dil / Language**.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
-  <img src="docs/panel-light.png" width="828" alt="The Clipanda panel: clipboard history on the left, preview on the right">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark-en.png">
+  <img src="docs/panel-light-en.png" width="828" alt="The Clipanda panel: clipboard history on the left, preview on the right">
 </picture>
 
 ## Features
@@ -19,7 +19,8 @@ Clipanda (formerly Pano) is a lightweight clipboard history app for macOS. It li
 - **Direct paste:** pick an item and Clipanda pastes it into the app you were using. You can also paste as plain text.
 - **Formatting kept:** HTML and RTF formatting is stored and pasted back as copied.
 - **Images:** copied images and screenshots appear in a grid with a preview.
-- **Pinning:** pinned items stay at the top and are not removed by the history limit or by clearing the history.
+- **Pinning:** pinned items stay at the top and are not removed by the history limit.
+- **Clearing:** use the trash button in the panel, **Clear History…** in the menu bar, or Settings. Clipanda always asks first, because clearing cannot be undone. If you have pinned items, it asks whether to delete them too; in **Settings › General**, **Pinned items when clearing** can be set to **Ask every time** (default), **Keep** or **Delete**.
 - **Editing and undo:** edit saved text, and undo a deletion with ⌘Z while the panel is open.
 - **Custom shortcuts:** change the global shortcut and most panel shortcuts in Settings.
 - **History size:** 100, 250, 500 (default), 1000 or 2000 items.
@@ -100,6 +101,12 @@ Clipanda is written in Swift with AppKit and has no third-party dependencies or 
 ```
 
 The tests use a temporary folder, separate settings and a private clipboard, so they do not touch your own history. To run some of them, add part of a test name, for example `./test.sh Depo`. Keep the screen unlocked while they run: macOS does not finish window animations on a locked screen, and three panel tests then fail.
+
+The pictures above are drawn by the real panel code with made-up sample content, in both languages and both appearances. To regenerate them:
+
+```bash
+./Tools/readme-images.sh
+```
 
 The design notes are in Turkish: [SPEC.md](SPEC.md), [SPEC-v2.md](SPEC-v2.md) and [SPEC-v3.md](SPEC-v3.md). Later files override earlier ones.
 
