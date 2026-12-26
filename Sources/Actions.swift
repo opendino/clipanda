@@ -97,14 +97,14 @@ enum HistoryActions {
         } else {
             if choice == .keep {
                 alert.informativeText = L("Sabitlenen öğeler kalır, diğer tüm kayıtlar silinir. Bu işlem geri alınamaz.",
-                                          "Pinned items are kept. All other items are deleted. You can’t undo this.")
+                                          "Pinned items are kept. All other items will be deleted. You can’t undo this.")
             } else if pinned > 0 {
                 alert.informativeText = L("\(pinned) sabitlenmiş öğe dahil tüm kayıtlar silinir. Bu işlem geri alınamaz.",
-                                          "All items are deleted, including \(plural(pinned, "pinned item")). "
+                                          "All items will be deleted, including \(plural(pinned, "pinned item")). "
                                             + "You can’t undo this.")
             } else {
                 alert.informativeText = L("Tüm kayıtlar silinir. Bu işlem geri alınamaz.",
-                                          "All items are deleted. You can’t undo this.")
+                                          "All items will be deleted. You can’t undo this.")
             }
             alert.addButton(withTitle: L("Temizle", "Clear"))
         }

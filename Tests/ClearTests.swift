@@ -169,11 +169,11 @@ func clearTests() {
         expectEqual(alert.informativeText, "You have 1 pinned item. Delete it too? You can’t undo this.", "tekil")
         h.world.prefs.pinnedOnClear = .delete
         alert = try require(h.clear(second).alert, "uyarı")
-        expectEqual(alert.informativeText, "All items are deleted, including 1 pinned item. You can’t undo this.", "sil")
+        expectEqual(alert.informativeText, "All items will be deleted, including 1 pinned item. You can’t undo this.", "sil")
         expectEqual(alert.buttons.map(\.title), ["Clear", "Cancel"], "düğmeler")
         h.world.prefs.pinnedOnClear = .keep
         alert = try require(h.clear(second).alert, "uyarı")
-        expectEqual(alert.informativeText, "Pinned items are kept. All other items are deleted. You can’t undo this.", "koru")
+        expectEqual(alert.informativeText, "Pinned items are kept. All other items will be deleted. You can’t undo this.", "koru")
     }
 
     test("Esc her soruda Vazgeç düğmesidir") {

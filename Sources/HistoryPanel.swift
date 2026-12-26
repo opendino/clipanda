@@ -802,10 +802,10 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
 
     private static func confirmDeleteText(_ combo: KeyCombo) -> String {
         let again = combo.isEmpty
-            ? L("yeniden Sil'i seçin", "Choose Delete again")
-            : L("\(combo.display) tuşuna yeniden basın", "Press \(combo.display) again")
+            ? L("yeniden Sil'i seçin", "Choose Delete again to confirm")
+            : L("\(combo.display) tuşuna yeniden basın", "Press \(combo.display) again to delete")
         return L("Silmek için \(again).\nSabitli öğe · Esc ile vazgeçebilirsiniz.",
-                 "\(again) to delete.\nPinned item · Press Esc to cancel.")
+                 "\(again).\nPinned item · Press Esc to cancel.")
     }
 
     /// Son silineni geri getirir ve gösterir. Geri alınacak bir şey yoksa false.

@@ -518,7 +518,7 @@ func languageTests() {
         p.selectIndex(0)
         p.delete(p.selectedRow)
         english(w.prefs)
-        expect(p.infoText.contains("again to delete") && p.pendingDeleteID != nil, p.infoText)
+        expect(p.infoText.hasPrefix("Press ⌘⌫ again to delete.") && p.pendingDeleteID != nil, p.infoText)
         Localization.choose(.turkish, prefs: w.prefs)
         expect(p.infoText.hasPrefix("Silmek için"), p.infoText)
     }
